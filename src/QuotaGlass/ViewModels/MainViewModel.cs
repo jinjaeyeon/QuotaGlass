@@ -18,6 +18,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private bool _isRefreshing;
     private string _updateSummary = "불러오는 중…";
     private bool _showDetails = true;
+    private bool _showTimeMarkers = TaskbarWidgetSettingsStore.LoadTimeMarkersEnabled();
 
     public MainViewModel()
     {
@@ -70,6 +71,18 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         get => _showDetails;
         set => SetProperty(ref _showDetails, value);
+    }
+
+    public bool ShowTimeMarkers
+    {
+        get => _showTimeMarkers;
+        set
+        {
+            if (SetProperty(ref _showTimeMarkers, value))
+            {
+                TaskbarWidgetSettingsStore.SaveTimeMarkersEnabled(value);
+            }
+        }
     }
 
     public void CollapseProvider(string providerId)

@@ -295,6 +295,19 @@
                                    FontSize="13"
                                    Text="◌" />
                     </MenuItem.Icon>
+                    <MenuItem x:Name="TimeMarkersMenuItem"
+                              Header="사용량 시간 눈금 표시"
+                              IsCheckable="True"
+                              StaysOpenOnClick="True"
+                              Click="TimeMarkersMenuItem_Click">
+                        <MenuItem.Icon>
+                            <TextBlock x:Name="TimeMarkersCheckGlyph"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"
+                                       FontSize="12" />
+                        </MenuItem.Icon>
+                    </MenuItem>
+                    <Separator />
                     <MenuItem x:Name="WidgetTransparency0MenuItem"
                               Header="투명도 0% (불투명)"
                               Tag="0"
@@ -657,10 +670,20 @@
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
                                                 <Grid Height="17">
-                                                    <ProgressBar Height="15"
+                                                    <ProgressBar x:Name="UsageBar"
+                                                                 Height="15"
                                                                  VerticalAlignment="Center"
                                                                  Style="{StaticResource CompactUsageBarStyle}"
                                                                  Value="{Binding RemainingRatio, Mode=OneWay}" />
+                                                    <controls:CompactUsageMarker Height="17"
+                                                            VerticalAlignment="Center"
+                                                            IsHitTestVisible="False"
+                                                            ShowPositionMarker="False"
+                                                            RemainingRatio="{Binding RemainingRatio}"
+                                                            FillBrush="{Binding Foreground, ElementName=UsageBar}"
+                                                            TimeDivisionCount="{Binding TimeDivisionCount}"
+                                                            ShowTimeMarkers="{Binding DataContext.ShowTimeMarkers, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
+                                                            MarkerBrush="{DynamicResource TextBrush}" />
                                                     <Grid Margin="6,0"
                                                           IsHitTestVisible="False">
                                                         <TextBlock HorizontalAlignment="Left"
@@ -788,10 +811,19 @@
                                             <DataTemplate>
                                                 <Grid Height="4"
                                                       Margin="0,1">
-                                                    <ProgressBar Height="3"
+                                                    <ProgressBar x:Name="UsageBar"
+                                                                 Height="3"
                                                                  VerticalAlignment="Center"
                                                                  Style="{StaticResource CompactUsageBarStyle}"
                                                                  Value="{Binding RemainingRatio, Mode=OneWay}" />
+                                                    <controls:CompactUsageMarker Height="4"
+                                                            IsHitTestVisible="False"
+                                                            ShowPositionMarker="False"
+                                                            RemainingRatio="{Binding RemainingRatio}"
+                                                            FillBrush="{Binding Foreground, ElementName=UsageBar}"
+                                                            TimeDivisionCount="{Binding TimeDivisionCount}"
+                                                            ShowTimeMarkers="{Binding DataContext.ShowTimeMarkers, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
+                                                            MarkerBrush="{DynamicResource TextBrush}" />
                                                 </Grid>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>

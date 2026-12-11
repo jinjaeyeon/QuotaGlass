@@ -590,6 +590,8 @@ public partial class TaskbarWidgetWindow : Window
         UpdateWidgetTransparencyMenuItems();
         UpdateWidgetBackgroundMenuItem();
         UpdateResourceMetricsMenuItem();
+        TimeMarkersMenuItem.IsChecked = _viewModel.ShowTimeMarkers;
+        TimeMarkersCheckGlyph.Text = _viewModel.ShowTimeMarkers ? "✓" : string.Empty;
         UpdateAntiAliasingMenuItem();
         UpdateThemeMenuItems();
         UpdateUpdateMenuItems();
@@ -871,6 +873,12 @@ public partial class TaskbarWidgetWindow : Window
         object sender,
         RoutedEventArgs e) =>
         SetWidgetBackgroundEnabled(WidgetBackgroundMenuItem.IsChecked);
+
+    private void TimeMarkersMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        _viewModel.ShowTimeMarkers = TimeMarkersMenuItem.IsChecked;
+        TimeMarkersCheckGlyph.Text = _viewModel.ShowTimeMarkers ? "✓" : string.Empty;
+    }
 
     private void SystemResourceMetricsMenuItem_Click(
         object sender,

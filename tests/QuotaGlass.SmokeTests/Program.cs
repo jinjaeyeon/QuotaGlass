@@ -93,6 +93,11 @@ Require(
     "Windows 시스템 리소스 샘플 수집");
 
 var viewModel = new MeterUsageViewModel(meter, now);
+Require(viewModel.TimeDivisionCount == 0, "지원하지 않는 제한 구간에는 시간 눈금 생략");
+Require(
+    new MeterUsageViewModel(meter with { WindowStart = meter.ResetsAt.AddHours(-5) }, now).TimeDivisionCount == 5 &&
+    new MeterUsageViewModel(meter with { WindowStart = meter.ResetsAt.AddDays(-7) }, now).TimeDivisionCount == 7,
+    "이름과 무관하게 실제 제한 구간으로 시간 눈금 결정");
 Require(viewModel.IsWarning, "5%p 초과 소진 경고");
 Require(viewModel.StatusText.Contains("30％p", StringComparison.Ordinal), "경고 차이 표시");
 Require(

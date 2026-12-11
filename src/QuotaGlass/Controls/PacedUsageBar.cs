@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Media;
 using Brush = System.Windows.Media.Brush;
+using Brushes = System.Windows.Media.Brushes;
 using Color = System.Windows.Media.Color;
 using ColorConverter = System.Windows.Media.ColorConverter;
 using Pen = System.Windows.Media.Pen;
@@ -16,6 +17,32 @@ public sealed class PacedUsageBar : FrameworkElement
     private static readonly Brush DefaultSafe = CreateBrush("#FF78D6A3");
     private static readonly Brush DefaultWarning = CreateBrush("#FFFF7185");
     private static readonly Brush DefaultMarker = CreateBrush("#FFF7F8FA");
+
+    public static readonly DependencyProperty TimeDivisionCountProperty =
+        DependencyProperty.Register(
+            nameof(TimeDivisionCount),
+            typeof(int),
+            typeof(PacedUsageBar),
+            new FrameworkPropertyMetadata(0, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public static readonly DependencyProperty ShowTimeMarkersProperty =
+        DependencyProperty.Register(
+            nameof(ShowTimeMarkers),
+            typeof(bool),
+            typeof(PacedUsageBar),
+            new FrameworkPropertyMetadata(true, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public int TimeDivisionCount
+    {
+        get => (int)GetValue(TimeDivisionCountProperty);
+        set => SetValue(TimeDivisionCountProperty, value);
+    }
+
+    public bool ShowTimeMarkers
+    {
+        get => (bool)GetValue(ShowTimeMarkersProperty);
+        set => SetValue(ShowTimeMarkersProperty, value);
+    }
 
     public static readonly DependencyProperty RemainingRatioProperty =
         DependencyProperty.Register(
@@ -146,6 +173,31 @@ public sealed class PacedUsageBar : FrameworkElement
                     barHeight),
                 remainingRadius,
                 remainingRadius);
+        }
+
+        if (ShowTimeMarkers && TimeDivisionCount is > 1 and <= 7)
+        {
+            var fillBrush = IsWarning ? WarningBrush : SafeBrush;
+            var contrastBrush = fillBrush is SolidColorBrush fill &&
+                                fill.Color.R * 0.299 + fill.Color.G * 0.587 + fill.Color.B * 0.114 < 128
+                ? Brushes.White
+                : Brushes.Black;
+            var filledTimeMarkerPen = new Pen(contrastBrush, 1);
+            filledTimeMarkerPen.Freeze();
+            var timeMarkerPen = new Pen(MarkerBrush, 1);
+            timeMarkerPen.Freeze();
+            for (var index = 1; index < TimeDivisionCount; index++)
+            {
+                var ratio = (double)index / TimeDivisionCount;
+                var x = horizontalInset + drawableWidth * ratio;
+                var isFilled = ratio <= remaining;
+                drawingContext.PushOpacity(isFilled ? 0.75 : 0.15);
+                drawingContext.DrawLine(
+                    isFilled ? filledTimeMarkerPen : timeMarkerPen,
+                    new Point(x, Math.Max(y + 1, y + barHeight - 4)),
+                    new Point(x, y + barHeight - 1));
+                drawingContext.Pop();
+            }
         }
 
         var markerX = horizontalInset + (drawableWidth * safeRemaining);
