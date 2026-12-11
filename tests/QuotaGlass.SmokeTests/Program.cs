@@ -68,6 +68,16 @@ Require(
     resourceUsage.CpuHistory.Count == 1 &&
     resourceUsage.MemoryHistory.Count == 1,
     "시스템 리소스 표시와 첫 이력 샘플");
+var resourceTooltipChanges = new List<string?>();
+resourceUsage.PropertyChanged += (_, e) => resourceTooltipChanges.Add(e.PropertyName);
+resourceUsage.RefreshIntervalSeconds = 2;
+Require(
+    resourceUsage.ResourceToolTip.EndsWith("2초 간격", StringComparison.Ordinal) &&
+    resourceUsage.CpuToolTip.EndsWith("2초 간격", StringComparison.Ordinal) &&
+    resourceUsage.MemoryToolTip.EndsWith("2초 간격", StringComparison.Ordinal) &&
+    resourceTooltipChanges.Contains(nameof(SystemResourceUsageViewModel.ResourceToolTip)) &&
+    resourceUsage.CpuHistory.Count == 1,
+    "갱신 주기 변경은 이력을 유지하고 툴팁에 즉시 반영");
 for (var sample = 0; sample < SystemResourceUsageViewModel.MaxHistorySamples + 3; sample++)
 {
     resourceUsage.Apply(
@@ -1439,6 +1449,11 @@ void RunTaskbarWidgetSettingsTests()
             !TaskbarWidgetSettingsStore.LoadTimeMarkersEnabled(timeMarkersSettingsPath) &&
             TaskbarWidgetSettingsStore.LoadResourceRefreshIntervalSeconds(resourceRefreshSettingsPath) == 2,
             "시간 눈금과 리소스 갱신 주기 저장 및 복원");
+        TaskbarWidgetSettingsStore.SaveResourceRefreshIntervalSeconds(resourceRefreshSettingsPath, 0.5);
+        Require(
+            File.ReadAllText(resourceRefreshSettingsPath) == "0.5" &&
+            TaskbarWidgetSettingsStore.LoadResourceRefreshIntervalSeconds(resourceRefreshSettingsPath) == 0.5,
+            "0.5초 갱신 주기 저장 및 복원");
         foreach (var invalidInterval in new[] { "0", "-1", "3", "invalid", "999999999999" })
         {
             File.WriteAllText(resourceRefreshSettingsPath, invalidInterval);

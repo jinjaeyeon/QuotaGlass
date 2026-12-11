@@ -5,9 +5,9 @@ namespace QuotaGlass.Services;
 
 internal static class TaskbarWidgetSettingsStore
 {
-    internal const int DefaultResourceRefreshIntervalSeconds = 5;
-    internal static readonly IReadOnlyList<int> ResourceRefreshIntervalsSeconds =
-        new[] { 1, 2, 5, 10 };
+    internal const double DefaultResourceRefreshIntervalSeconds = 5;
+    internal static readonly IReadOnlyList<double> ResourceRefreshIntervalsSeconds =
+        [0.5, 1, 2, 5, 10];
 
     private static readonly string TimeMarkersPath = Path.Combine(
         Environment.GetFolderPath(
@@ -68,6 +68,16 @@ internal static class TaskbarWidgetSettingsStore
             Environment.SpecialFolder.LocalApplicationData),
         "QuotaGlass",
         "taskbar-widget-resource-metrics-card.txt");
+
+    private static readonly string ResourceGraphFillPath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "QuotaGlass",
+        "taskbar-widget-resource-graph-fill.txt");
+
+    private static readonly string ResourceGraphSmoothScrollPath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "QuotaGlass",
+        "taskbar-widget-resource-graph-smooth-scroll.txt");
 
     private static readonly string ProviderCardWidthPath = Path.Combine(
         Environment.GetFolderPath(
@@ -370,6 +380,18 @@ internal static class TaskbarWidgetSettingsStore
     public static bool LoadResourceMetricsEnabled() =>
         LoadResourceMetricsEnabled(ResourceMetricsPath);
 
+    public static bool LoadResourceGraphFillEnabled() =>
+        LoadResourceMetricsEnabled(ResourceGraphFillPath);
+
+    public static void SaveResourceGraphFillEnabled(bool enabled) =>
+        SaveResourceMetricsEnabled(ResourceGraphFillPath, enabled);
+
+    public static bool LoadResourceGraphSmoothScrollEnabled() =>
+        LoadResourceMetricsEnabled(ResourceGraphSmoothScrollPath);
+
+    public static void SaveResourceGraphSmoothScrollEnabled(bool enabled) =>
+        SaveResourceMetricsEnabled(ResourceGraphSmoothScrollPath, enabled);
+
     public static bool LoadResourceMetricsCardEnabled() =>
         LoadResourceMetricsCardEnabled(ResourceMetricsCardPath);
 
@@ -462,17 +484,17 @@ internal static class TaskbarWidgetSettingsStore
         }
     }
 
-    public static int LoadResourceRefreshIntervalSeconds() =>
+    public static double LoadResourceRefreshIntervalSeconds() =>
         LoadResourceRefreshIntervalSeconds(ResourceRefreshIntervalPath);
 
-    internal static int LoadResourceRefreshIntervalSeconds(string settingsPath)
+    internal static double LoadResourceRefreshIntervalSeconds(string settingsPath)
     {
         try
         {
             return File.Exists(settingsPath) &&
-                   int.TryParse(
+                   double.TryParse(
                        File.ReadAllText(settingsPath),
-                       NumberStyles.Integer,
+                       NumberStyles.AllowLeadingWhite | NumberStyles.AllowTrailingWhite | NumberStyles.AllowDecimalPoint,
                        CultureInfo.InvariantCulture,
                        out var seconds) &&
                    ResourceRefreshIntervalsSeconds.Contains(seconds)
@@ -485,12 +507,12 @@ internal static class TaskbarWidgetSettingsStore
         }
     }
 
-    public static void SaveResourceRefreshIntervalSeconds(int seconds) =>
+    public static void SaveResourceRefreshIntervalSeconds(double seconds) =>
         SaveResourceRefreshIntervalSeconds(ResourceRefreshIntervalPath, seconds);
 
     internal static void SaveResourceRefreshIntervalSeconds(
         string settingsPath,
-        int seconds)
+        double seconds)
     {
         try
         {
