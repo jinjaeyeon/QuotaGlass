@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using Brush = System.Windows.Media.Brush;
 using Brushes = System.Windows.Media.Brushes;
 using Pen = System.Windows.Media.Pen;
@@ -10,6 +11,17 @@ namespace QuotaGlass.Controls;
 
 public sealed class UsageSparkline : FrameworkElement
 {
+    private static readonly DependencyProperty TransitionProgressProperty =
+        DependencyProperty.Register("TransitionProgress", typeof(double), typeof(UsageSparkline),
+            new FrameworkPropertyMetadata(1d, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    private static readonly DependencyProperty SecondaryTransitionProgressProperty =
+        DependencyProperty.Register("SecondaryTransitionProgress", typeof(double), typeof(UsageSparkline),
+            new FrameworkPropertyMetadata(1d, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    private IReadOnlyList<double> _previousValues = [];
+    private IReadOnlyList<double> _previousSecondaryValues = [];
+
     public static readonly DependencyProperty ValuesProperty =
         DependencyProperty.Register(
             nameof(Values),
@@ -17,7 +29,8 @@ public sealed class UsageSparkline : FrameworkElement
             typeof(UsageSparkline),
             new FrameworkPropertyMetadata(
                 Array.Empty<double>(),
-                FrameworkPropertyMetadataOptions.AffectsRender));
+                FrameworkPropertyMetadataOptions.AffectsRender,
+                OnSeriesChanged));
 
     public static readonly DependencyProperty StrokeProperty =
         DependencyProperty.Register(
@@ -53,7 +66,8 @@ public sealed class UsageSparkline : FrameworkElement
             typeof(UsageSparkline),
             new FrameworkPropertyMetadata(
                 Array.Empty<double>(),
-                FrameworkPropertyMetadataOptions.AffectsRender));
+                FrameworkPropertyMetadataOptions.AffectsRender,
+                OnSeriesChanged));
 
     public static readonly DependencyProperty SecondaryStrokeProperty =
         DependencyProperty.Register(
@@ -100,6 +114,39 @@ public sealed class UsageSparkline : FrameworkElement
         set => SetValue(SecondaryStrokeProperty, value);
     }
 
+    private static void OnSeriesChanged(DependencyObject sender, DependencyPropertyChangedEventArgs e)
+    {
+        var graph = (UsageSparkline)sender;
+        var previous = (IReadOnlyList<double>)e.OldValue;
+        var current = (IReadOnlyList<double>)e.NewValue;
+        var isPrimary = e.Property == ValuesProperty;
+        var progressProperty = isPrimary ? TransitionProgressProperty : SecondaryTransitionProgressProperty;
+        if (!graph.IsVisible || !SystemParameters.ClientAreaAnimation ||
+            previous.Count < 2 ||
+            (current.Count != previous.Count && current.Count != previous.Count + 1) ||
+            previous.SequenceEqual(current))
+        {
+            graph.BeginAnimation(progressProperty, null);
+            return;
+        }
+
+        if (isPrimary)
+        {
+            graph._previousValues = previous;
+        }
+        else
+        {
+            graph._previousSecondaryValues = previous;
+        }
+
+        var animation = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180))
+        {
+            FillBehavior = FillBehavior.Stop
+        };
+        Timeline.SetDesiredFrameRate(animation, 30);
+        graph.BeginAnimation(progressProperty, animation);
+    }
+
     protected override WpfSize MeasureOverride(WpfSize availableSize) =>
         new(
             double.IsInfinity(availableSize.Width)
@@ -124,13 +171,17 @@ public sealed class UsageSparkline : FrameworkElement
             new WpfPoint(0, height - 1),
             new WpfPoint(width, height - 1));
 
-        DrawSeries(drawingContext, Values, Stroke, width, height);
+        DrawSeries(
+            drawingContext, Values, Stroke, width, height,
+            (double)GetValue(TransitionProgressProperty), _previousValues);
         DrawSeries(
             drawingContext,
             SecondaryValues,
             SecondaryStroke,
             width,
-            height);
+            height,
+            (double)GetValue(SecondaryTransitionProgressProperty),
+            _previousSecondaryValues);
     }
 
     private void DrawSeries(
@@ -138,7 +189,9 @@ public sealed class UsageSparkline : FrameworkElement
         IReadOnlyList<double> values,
         Brush stroke,
         double width,
-        double height)
+        double height,
+        double progress,
+        IReadOnlyList<double> previous)
     {
         if (values.Count == 0)
         {
@@ -151,10 +204,11 @@ public sealed class UsageSparkline : FrameworkElement
             StartLineCap = PenLineCap.Round,
             EndLineCap = PenLineCap.Round
         };
+        pen.Freeze();
 
         if (values.Count == 1)
         {
-            var point = ToPoint(values[0], width / 2, width, height);
+            var point = ToPoint(values[0], width / 2, height);
             drawingContext.DrawEllipse(
                 stroke,
                 null,
@@ -164,29 +218,53 @@ public sealed class UsageSparkline : FrameworkElement
             return;
         }
 
-        var previous = ToPoint(values[0], 0, width, height);
-        for (var index = 1; index < values.Count; index++)
+        var spacing = Math.Max(0, width - 1) / (values.Count - 1);
+        var geometry = new StreamGeometry();
+        using (var context = geometry.Open())
         {
-            var current = ToPoint(
-                values[index],
-                index * (width - 1) / (values.Count - 1),
-                width,
-                height);
-            drawingContext.DrawLine(pen, previous, current);
-            previous = current;
+            for (var index = 0; index < values.Count; index++)
+            {
+                var value = values[index];
+                if (progress < 1)
+                {
+                    var previousIndex = (double)index * (previous.Count - 1) / (values.Count - 1);
+                    var left = (int)previousIndex;
+                    var right = Math.Min(left + 1, previous.Count - 1);
+                    var previousValue = previous[left] +
+                        (previous[right] - previous[left]) * (previousIndex - left);
+                    value = previousValue + (value - previousValue) * progress;
+                }
+
+                var point = ToPoint(value, index * spacing, height);
+                if (index == 0)
+                {
+                    context.BeginFigure(point, true, false);
+                }
+                else
+                {
+                    context.LineTo(point, true, false);
+                }
+            }
+
+            context.LineTo(new WpfPoint(Math.Max(0, width - 1), height - 1), false, false);
+            context.LineTo(new WpfPoint(0, height - 1), false, false);
         }
+        geometry.Freeze();
+        var fill = stroke.CloneCurrentValue();
+        fill.Opacity *= 0.18;
+        fill.Freeze();
+        drawingContext.DrawGeometry(fill, pen, geometry);
     }
 
     private static WpfPoint ToPoint(
         double value,
         double x,
-        double width,
         double height)
     {
         var usableHeight = Math.Max(1, height - 2);
         var normalized = Math.Clamp(value, 0, 100) / 100d;
         return new WpfPoint(
-            Math.Clamp(x, 0, Math.Max(0, width)),
+            x,
             height - 1 - normalized * usableHeight);
     }
 }

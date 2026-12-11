@@ -568,6 +568,17 @@
                     MouseLeftButtonUp="ResizeGrip_MouseLeftButtonUp" />
             <StackPanel x:Name="WidgetContentPanel"
                         Orientation="Horizontal">
+                <StackPanel.Style>
+                    <Style TargetType="StackPanel">
+                        <Setter Property="Margin" Value="0,0,-8,0" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsVerticalLayout, ElementName=WidgetRoot}"
+                                         Value="True">
+                                <Setter Property="Margin" Value="0" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </StackPanel.Style>
                 <ItemsControl x:Name="WidgetProvidersControl"
                               ItemsSource="{Binding WidgetProviders, ElementName=WidgetRoot}"
                               ItemsPanel="{StaticResource HorizontalWidgetProvidersPanel}">
@@ -842,11 +853,6 @@
                             Width="86"
                             Height="34"
                             VerticalAlignment="Center"
-                            Padding="5,2"
-                            Background="{DynamicResource SurfaceBrush}"
-                            BorderBrush="{DynamicResource BorderBrush}"
-                            BorderThickness="1"
-                            CornerRadius="6"
                             ToolTip="{Binding SystemResources.ResourceToolTip, ElementName=WidgetRoot}">
                         <Border.Style>
                             <Style TargetType="Border">
@@ -875,12 +881,19 @@
                                         </Style.Triggers>
                                     </Style>
                                 </Grid.Style>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="13" />
-                                    <RowDefinition Height="*" />
-                                </Grid.RowDefinitions>
-                                <StackPanel Orientation="Horizontal">
-                                    <StackPanel Orientation="Horizontal">
+                                <controls:UsageSparkline BaselineBrush="{DynamicResource TrackBrush}"
+                                                         IsHitTestVisible="False"
+                                                         SecondaryStroke="{DynamicResource WarningBrush}"
+                                                         SecondaryValues="{Binding SystemResources.MemoryHistory, ElementName=WidgetRoot}"
+                                                         Stroke="{DynamicResource SafeBrush}"
+                                                         StrokeThickness="1.4"
+                                                         Values="{Binding SystemResources.CpuHistory, ElementName=WidgetRoot}" />
+                                <StackPanel Panel.ZIndex="1"
+                                            VerticalAlignment="Top"
+                                            IsHitTestVisible="False"
+                                            Orientation="Horizontal">
+                                    <StackPanel Background="{DynamicResource WidgetBrush}"
+                                                Orientation="Horizontal">
                                         <TextBlock Foreground="{DynamicResource SafeBrush}"
                                                    FontSize="8"
                                                    FontWeight="SemiBold"
@@ -892,6 +905,7 @@
                                                    Text="{Binding SystemResources.CpuUsageText, ElementName=WidgetRoot}" />
                                     </StackPanel>
                                     <StackPanel Margin="5,0,0,0"
+                                                Background="{DynamicResource WidgetBrush}"
                                                 Orientation="Horizontal">
                                         <TextBlock Foreground="{DynamicResource WarningBrush}"
                                                    FontSize="8"
@@ -904,21 +918,8 @@
                                                    Text="{Binding SystemResources.MemoryUsageText, ElementName=WidgetRoot}" />
                                     </StackPanel>
                                 </StackPanel>
-                                <controls:UsageSparkline Grid.Row="1"
-                                                         Margin="0,1,0,0"
-                                                         BaselineBrush="{DynamicResource TrackBrush}"
-                                                         IsHitTestVisible="False"
-                                                         SecondaryStroke="{DynamicResource WarningBrush}"
-                                                         SecondaryValues="{Binding SystemResources.MemoryHistory, ElementName=WidgetRoot}"
-                                                         Stroke="{DynamicResource SafeBrush}"
-                                                         StrokeThickness="1.4"
-                                                         Values="{Binding SystemResources.CpuHistory, ElementName=WidgetRoot}" />
                             </Grid>
                             <controls:UsageSparkline x:Name="NarrowResourceContent"
-                                                     Width="22"
-                                                     Height="26"
-                                                     HorizontalAlignment="Center"
-                                                     VerticalAlignment="Center"
                                                      BaselineBrush="{DynamicResource TrackBrush}"
                                                      IsHitTestVisible="False"
                                                      SecondaryStroke="{DynamicResource WarningBrush}"
