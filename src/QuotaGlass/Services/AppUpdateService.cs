@@ -12,7 +12,6 @@ public sealed class AppUpdateService : IDisposable
 {
     private const string RepositoryOwner = "jinjaeyeon";
     private const string RepositoryName = "QuotaGlass";
-    private const string ExecutableName = "QuotaGlass.exe";
     private const long MaximumDownloadBytes = 512L * 1024 * 1024;
     private const long MaximumChecksumBytes = 1024L * 1024;
     private const string LatestReleaseUrl =
@@ -97,12 +96,18 @@ public sealed class AppUpdateService : IDisposable
 
     public bool IsPreparingUpdate => _isPreparingUpdate;
 
+    // 실행 파일 이름은 사용자가 바꿀 수 있으므로 검사하지 않습니다.
+    // 다만 `dotnet run` 등으로 실행 중이면 호스트(dotnet.exe)를 덮어쓰지 않도록 제외합니다.
     public bool CanSelfUpdate =>
         !string.IsNullOrWhiteSpace(_targetExecutablePath) &&
         File.Exists(_targetExecutablePath) &&
         string.Equals(
-            Path.GetFileName(_targetExecutablePath),
-            ExecutableName,
+            Path.GetExtension(_targetExecutablePath),
+            ".exe",
+            StringComparison.OrdinalIgnoreCase) &&
+        !string.Equals(
+            Path.GetFileNameWithoutExtension(_targetExecutablePath),
+            "dotnet",
             StringComparison.OrdinalIgnoreCase);
 
     public void Start()
