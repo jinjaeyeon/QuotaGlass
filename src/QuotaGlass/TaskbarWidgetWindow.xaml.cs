@@ -1943,9 +1943,6 @@ public partial class TaskbarWidgetWindow : Window
             : useVerticalLayout
                 ? ProviderCardWidth
                 : CompactResourceMetricsWidth;
-        ResourceMetricsBorder.Padding = isDockedToVerticalTaskbar
-            ? new System.Windows.Thickness(2)
-            : new System.Windows.Thickness(5, 2, 5, 2);
         WidgetChrome.Cursor = _freeMovementEnabled
             ? System.Windows.Input.Cursors.SizeAll
             : System.Windows.Input.Cursors.SizeWE;
