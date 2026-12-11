@@ -5,6 +5,22 @@ namespace QuotaGlass.Services;
 
 internal static class TaskbarWidgetSettingsStore
 {
+    internal const int DefaultResourceRefreshIntervalSeconds = 5;
+    internal static readonly IReadOnlyList<int> ResourceRefreshIntervalsSeconds =
+        new[] { 1, 2, 5, 10 };
+
+    private static readonly string TimeMarkersPath = Path.Combine(
+        Environment.GetFolderPath(
+            Environment.SpecialFolder.LocalApplicationData),
+        "QuotaGlass",
+        "taskbar-widget-time-markers.txt");
+
+    private static readonly string ResourceRefreshIntervalPath = Path.Combine(
+        Environment.GetFolderPath(
+            Environment.SpecialFolder.LocalApplicationData),
+        "QuotaGlass",
+        "taskbar-widget-resource-refresh-interval.txt");
+
     private static readonly string FreeMovementPath = Path.Combine(
         Environment.GetFolderPath(
             Environment.SpecialFolder.LocalApplicationData),
@@ -46,6 +62,12 @@ internal static class TaskbarWidgetSettingsStore
             Environment.SpecialFolder.LocalApplicationData),
         "QuotaGlass",
         "taskbar-widget-resource-metrics.txt");
+
+    private static readonly string ResourceMetricsCardPath = Path.Combine(
+        Environment.GetFolderPath(
+            Environment.SpecialFolder.LocalApplicationData),
+        "QuotaGlass",
+        "taskbar-widget-resource-metrics-card.txt");
 
     private static readonly string ProviderCardWidthPath = Path.Combine(
         Environment.GetFolderPath(
@@ -348,6 +370,18 @@ internal static class TaskbarWidgetSettingsStore
     public static bool LoadResourceMetricsEnabled() =>
         LoadResourceMetricsEnabled(ResourceMetricsPath);
 
+    public static bool LoadResourceMetricsCardEnabled() =>
+        LoadResourceMetricsCardEnabled(ResourceMetricsCardPath);
+
+    internal static bool LoadResourceMetricsCardEnabled(string settingsPath) =>
+        LoadBackgroundEnabled(settingsPath);
+
+    public static void SaveResourceMetricsCardEnabled(bool enabled) =>
+        SaveResourceMetricsCardEnabled(ResourceMetricsCardPath, enabled);
+
+    internal static void SaveResourceMetricsCardEnabled(string settingsPath, bool enabled) =>
+        SaveResourceMetricsEnabled(settingsPath, enabled);
+
     internal static bool LoadResourceMetricsEnabled(string settingsPath)
     {
         try
@@ -388,6 +422,93 @@ internal static class TaskbarWidgetSettingsStore
         catch
         {
             // A read-only profile must not prevent the widget from working.
+        }
+    }
+
+    public static bool LoadTimeMarkersEnabled() =>
+        LoadTimeMarkersEnabled(TimeMarkersPath);
+
+    internal static bool LoadTimeMarkersEnabled(string settingsPath)
+    {
+        try
+        {
+            return !File.Exists(settingsPath) ||
+                   !bool.TryParse(File.ReadAllText(settingsPath), out var enabled) ||
+                   enabled;
+        }
+        catch
+        {
+            return true;
+        }
+    }
+
+    public static void SaveTimeMarkersEnabled(bool enabled) =>
+        SaveTimeMarkersEnabled(TimeMarkersPath, enabled);
+
+    internal static void SaveTimeMarkersEnabled(string settingsPath, bool enabled)
+    {
+        try
+        {
+            var directory = Path.GetDirectoryName(settingsPath);
+            if (!string.IsNullOrWhiteSpace(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
+            File.WriteAllText(settingsPath, enabled.ToString());
+        }
+        catch
+        {
+        }
+    }
+
+    public static int LoadResourceRefreshIntervalSeconds() =>
+        LoadResourceRefreshIntervalSeconds(ResourceRefreshIntervalPath);
+
+    internal static int LoadResourceRefreshIntervalSeconds(string settingsPath)
+    {
+        try
+        {
+            return File.Exists(settingsPath) &&
+                   int.TryParse(
+                       File.ReadAllText(settingsPath),
+                       NumberStyles.Integer,
+                       CultureInfo.InvariantCulture,
+                       out var seconds) &&
+                   ResourceRefreshIntervalsSeconds.Contains(seconds)
+                ? seconds
+                : DefaultResourceRefreshIntervalSeconds;
+        }
+        catch
+        {
+            return DefaultResourceRefreshIntervalSeconds;
+        }
+    }
+
+    public static void SaveResourceRefreshIntervalSeconds(int seconds) =>
+        SaveResourceRefreshIntervalSeconds(ResourceRefreshIntervalPath, seconds);
+
+    internal static void SaveResourceRefreshIntervalSeconds(
+        string settingsPath,
+        int seconds)
+    {
+        try
+        {
+            var directory = Path.GetDirectoryName(settingsPath);
+            if (!string.IsNullOrWhiteSpace(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
+            var interval = ResourceRefreshIntervalsSeconds.Contains(seconds)
+                ? seconds
+                : DefaultResourceRefreshIntervalSeconds;
+            File.WriteAllText(
+                settingsPath,
+                interval.ToString(CultureInfo.InvariantCulture));
+        }
+        catch
+        {
         }
     }
 }

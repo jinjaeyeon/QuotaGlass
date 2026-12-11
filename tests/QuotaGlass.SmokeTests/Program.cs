@@ -1404,9 +1404,48 @@ void RunTaskbarWidgetSettingsTests()
     var resourceMetricsSettingsPath = Path.Combine(
         root,
         "widget-resource-metrics.txt");
+    var timeMarkersSettingsPath = Path.Combine(root, "widget-time-markers.txt");
+    var resourceRefreshSettingsPath = Path.Combine(root, "widget-resource-refresh.txt");
+    var resourceCardSettingsPath = Path.Combine(root, "widget-resource-card.txt");
 
     try
     {
+        Require(
+            TaskbarWidgetSettingsStore.LoadTimeMarkersEnabled(timeMarkersSettingsPath) &&
+            TaskbarWidgetSettingsStore.LoadResourceRefreshIntervalSeconds(resourceRefreshSettingsPath) == 5,
+            "새 표시 설정이 없는 기존 설치의 기본값");
+        Require(
+            TaskbarWidgetSettingsStore.LoadResourceMetricsCardEnabled(resourceCardSettingsPath),
+            "CPU/메모리 카드 표시 기본값은 켜짐");
+        foreach (var enabled in new[] { false, true })
+        {
+            TaskbarWidgetSettingsStore.SaveResourceMetricsCardEnabled(resourceCardSettingsPath, enabled);
+            Require(
+                TaskbarWidgetSettingsStore.LoadResourceMetricsCardEnabled(resourceCardSettingsPath) == enabled,
+                "CPU/메모리 카드 표시 설정 저장 및 복원");
+        }
+        File.WriteAllText(resourceCardSettingsPath, "invalid");
+        Require(
+            TaskbarWidgetSettingsStore.LoadResourceMetricsCardEnabled(resourceCardSettingsPath),
+            "CPU/메모리 카드 설정 손상 시 기본값 복원");
+        TaskbarWidgetSettingsStore.SaveTimeMarkersEnabled(timeMarkersSettingsPath, false);
+        TaskbarWidgetSettingsStore.SaveResourceRefreshIntervalSeconds(resourceRefreshSettingsPath, 2);
+        Require(
+            !TaskbarWidgetSettingsStore.LoadTimeMarkersEnabled(timeMarkersSettingsPath) &&
+            TaskbarWidgetSettingsStore.LoadResourceRefreshIntervalSeconds(resourceRefreshSettingsPath) == 2,
+            "시간 눈금과 리소스 갱신 주기 저장 및 복원");
+        foreach (var invalidInterval in new[] { "0", "-1", "3", "invalid", "999999999999" })
+        {
+            File.WriteAllText(resourceRefreshSettingsPath, invalidInterval);
+            Require(
+                TaskbarWidgetSettingsStore.LoadResourceRefreshIntervalSeconds(resourceRefreshSettingsPath) == 5,
+                "잘못된 리소스 갱신 주기는 기본값으로 복원");
+        }
+        File.WriteAllText(timeMarkersSettingsPath, "invalid");
+        Require(
+            TaskbarWidgetSettingsStore.LoadTimeMarkersEnabled(timeMarkersSettingsPath),
+            "손상된 시간 눈금 설정은 기본값으로 복원");
+
         Require(
             TaskbarWidgetSettingsStore.LoadTransparencyPercent(settingsPath) ==
             0,
