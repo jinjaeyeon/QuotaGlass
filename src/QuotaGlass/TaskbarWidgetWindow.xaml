@@ -275,16 +275,62 @@
                                    Text="◉" />
                     </MenuItem.Icon>
                     <MenuItem x:Name="SystemResourceMetricsMenuItem"
-                              Header="CPU/메모리 그래프 표시"
-                              IsCheckable="True"
-                              StaysOpenOnClick="True"
-                              Click="SystemResourceMetricsMenuItem_Click">
-                        <MenuItem.Icon>
-                            <TextBlock x:Name="SystemResourceMetricsCheckGlyph"
-                                       HorizontalAlignment="Center"
-                                       VerticalAlignment="Center"
-                                       FontSize="12" />
-                        </MenuItem.Icon>
+                              StaysOpenOnClick="True">
+                        <MenuItem.Header>
+                            <CheckBox x:Name="SystemResourceMetricsCheckBox"
+                                      Margin="-25,0,0,0"
+                                      VerticalAlignment="Center"
+                                      Content="CPU/메모리 그래프 표시"
+                                      Foreground="{DynamicResource TextBrush}"
+                                      FontSize="12"
+                                      AutomationProperties.Name="{Binding Content, RelativeSource={RelativeSource Self}}"
+                                      IsChecked="{Binding IsChecked, RelativeSource={RelativeSource AncestorType={x:Type MenuItem}}, Mode=TwoWay}"
+                                      Click="SystemResourceMetricsMenuItem_Click">
+                                <CheckBox.Template>
+                                    <ControlTemplate TargetType="CheckBox">
+                                        <Border Background="Transparent">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="25" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock x:Name="CheckGlyph"
+                                                           Width="16"
+                                                           Height="16"
+                                                           HorizontalAlignment="Left"
+                                                           VerticalAlignment="Center"
+                                                           TextAlignment="Center"
+                                                           Foreground="{TemplateBinding Foreground}"
+                                                           FontSize="{TemplateBinding FontSize}" />
+                                                <ContentPresenter Grid.Column="1"
+                                                                  VerticalAlignment="Center"
+                                                                  RecognizesAccessKey="True" />
+                                            </Grid>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsChecked" Value="True">
+                                                <Setter TargetName="CheckGlyph"
+                                                        Property="Text"
+                                                        Value="✓" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </CheckBox.Template>
+                            </CheckBox>
+                        </MenuItem.Header>
+                        <MenuItem x:Name="ResourceMetricsCardMenuItem"
+                                  Header="카드 형식으로 표시"
+                                  IsCheckable="True"
+                                  StaysOpenOnClick="True"
+                                  Click="ResourceMetricsCardMenuItem_Click">
+                            <MenuItem.Icon>
+                                <TextBlock x:Name="ResourceMetricsCardCheckGlyph"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"
+                                           FontSize="12" />
+                            </MenuItem.Icon>
+                        </MenuItem>
+                        <Separator />
                     </MenuItem>
                 </MenuItem>
                 <MenuItem x:Name="WidgetAppearanceMenuItem"
@@ -864,6 +910,21 @@
                                         <Setter Property="Margin"
                                                 Value="0,0,0,5" />
                                     </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsResourceMetricsCardEnabled, ElementName=WidgetRoot}"
+                                                 Value="True">
+                                        <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+                                        <Setter Property="BorderThickness" Value="1" />
+                                        <Setter Property="CornerRadius" Value="6" />
+                                        <Setter Property="Padding" Value="5,2" />
+                                    </DataTrigger>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding IsResourceMetricsCardEnabled, ElementName=WidgetRoot}" Value="True" />
+                                            <Condition Binding="{Binding IsDockedToVerticalTaskbar, ElementName=WidgetRoot}" Value="True" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Padding" Value="2" />
+                                    </MultiDataTrigger>
                                 </Style.Triggers>
                             </Style>
                         </Border.Style>
@@ -932,6 +993,13 @@
                                         <Setter Property="Visibility"
                                                 Value="Collapsed" />
                                         <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsResourceMetricsCardEnabled, ElementName=WidgetRoot}"
+                                                         Value="True">
+                                                <Setter Property="Width" Value="22" />
+                                                <Setter Property="Height" Value="26" />
+                                                <Setter Property="HorizontalAlignment" Value="Center" />
+                                                <Setter Property="VerticalAlignment" Value="Center" />
+                                            </DataTrigger>
                                             <DataTrigger
                                                 Binding="{Binding IsDockedToVerticalTaskbar, ElementName=WidgetRoot}"
                                                 Value="True">

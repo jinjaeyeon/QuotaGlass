@@ -68,6 +68,16 @@ Require(
     resourceUsage.CpuHistory.Count == 1 &&
     resourceUsage.MemoryHistory.Count == 1,
     "시스템 리소스 표시와 첫 이력 샘플");
+var resourceTooltipChanges = new List<string?>();
+resourceUsage.PropertyChanged += (_, e) => resourceTooltipChanges.Add(e.PropertyName);
+resourceUsage.RefreshIntervalSeconds = 2;
+Require(
+    resourceUsage.ResourceToolTip.EndsWith("2초 간격", StringComparison.Ordinal) &&
+    resourceUsage.CpuToolTip.EndsWith("2초 간격", StringComparison.Ordinal) &&
+    resourceUsage.MemoryToolTip.EndsWith("2초 간격", StringComparison.Ordinal) &&
+    resourceTooltipChanges.Contains(nameof(SystemResourceUsageViewModel.ResourceToolTip)) &&
+    resourceUsage.CpuHistory.Count == 1,
+    "갱신 주기 변경은 이력을 유지하고 툴팁에 즉시 반영");
 for (var sample = 0; sample < SystemResourceUsageViewModel.MaxHistorySamples + 3; sample++)
 {
     resourceUsage.Apply(
