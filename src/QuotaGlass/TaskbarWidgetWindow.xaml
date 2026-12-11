@@ -275,16 +275,62 @@
                                    Text="◉" />
                     </MenuItem.Icon>
                     <MenuItem x:Name="SystemResourceMetricsMenuItem"
-                              Header="CPU/메모리 그래프 표시"
-                              IsCheckable="True"
-                              StaysOpenOnClick="True"
-                              Click="SystemResourceMetricsMenuItem_Click">
-                        <MenuItem.Icon>
-                            <TextBlock x:Name="SystemResourceMetricsCheckGlyph"
-                                       HorizontalAlignment="Center"
-                                       VerticalAlignment="Center"
-                                       FontSize="12" />
-                        </MenuItem.Icon>
+                              StaysOpenOnClick="True">
+                        <MenuItem.Header>
+                            <CheckBox x:Name="SystemResourceMetricsCheckBox"
+                                      Margin="-25,0,0,0"
+                                      VerticalAlignment="Center"
+                                      Content="CPU/메모리 그래프 표시"
+                                      Foreground="{DynamicResource TextBrush}"
+                                      FontSize="12"
+                                      AutomationProperties.Name="{Binding Content, RelativeSource={RelativeSource Self}}"
+                                      IsChecked="{Binding IsChecked, RelativeSource={RelativeSource AncestorType={x:Type MenuItem}}, Mode=TwoWay}"
+                                      Click="SystemResourceMetricsMenuItem_Click">
+                                <CheckBox.Template>
+                                    <ControlTemplate TargetType="CheckBox">
+                                        <Border Background="Transparent">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="25" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock x:Name="CheckGlyph"
+                                                           Width="16"
+                                                           Height="16"
+                                                           HorizontalAlignment="Left"
+                                                           VerticalAlignment="Center"
+                                                           TextAlignment="Center"
+                                                           Foreground="{TemplateBinding Foreground}"
+                                                           FontSize="{TemplateBinding FontSize}" />
+                                                <ContentPresenter Grid.Column="1"
+                                                                  VerticalAlignment="Center"
+                                                                  RecognizesAccessKey="True" />
+                                            </Grid>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsChecked" Value="True">
+                                                <Setter TargetName="CheckGlyph"
+                                                        Property="Text"
+                                                        Value="✓" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </CheckBox.Template>
+                            </CheckBox>
+                        </MenuItem.Header>
+                        <MenuItem x:Name="ResourceMetricsCardMenuItem"
+                                  Header="카드 형식으로 표시"
+                                  IsCheckable="True"
+                                  StaysOpenOnClick="True"
+                                  Click="ResourceMetricsCardMenuItem_Click">
+                            <MenuItem.Icon>
+                                <TextBlock x:Name="ResourceMetricsCardCheckGlyph"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"
+                                           FontSize="12" />
+                            </MenuItem.Icon>
+                        </MenuItem>
+                        <Separator />
                     </MenuItem>
                 </MenuItem>
                 <MenuItem x:Name="WidgetAppearanceMenuItem"
@@ -295,6 +341,19 @@
                                    FontSize="13"
                                    Text="◌" />
                     </MenuItem.Icon>
+                    <MenuItem x:Name="TimeMarkersMenuItem"
+                              Header="사용량 시간 눈금 표시"
+                              IsCheckable="True"
+                              StaysOpenOnClick="True"
+                              Click="TimeMarkersMenuItem_Click">
+                        <MenuItem.Icon>
+                            <TextBlock x:Name="TimeMarkersCheckGlyph"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"
+                                       FontSize="12" />
+                        </MenuItem.Icon>
+                    </MenuItem>
+                    <Separator />
                     <MenuItem x:Name="WidgetTransparency0MenuItem"
                               Header="투명도 0% (불투명)"
                               Tag="0"
@@ -555,6 +614,17 @@
                     MouseLeftButtonUp="ResizeGrip_MouseLeftButtonUp" />
             <StackPanel x:Name="WidgetContentPanel"
                         Orientation="Horizontal">
+                <StackPanel.Style>
+                    <Style TargetType="StackPanel">
+                        <Setter Property="Margin" Value="0,0,-8,0" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsVerticalLayout, ElementName=WidgetRoot}"
+                                         Value="True">
+                                <Setter Property="Margin" Value="0" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </StackPanel.Style>
                 <ItemsControl x:Name="WidgetProvidersControl"
                               ItemsSource="{Binding WidgetProviders, ElementName=WidgetRoot}"
                               ItemsPanel="{StaticResource HorizontalWidgetProvidersPanel}">
@@ -657,10 +727,20 @@
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
                                                 <Grid Height="17">
-                                                    <ProgressBar Height="15"
+                                                    <ProgressBar x:Name="UsageBar"
+                                                                 Height="15"
                                                                  VerticalAlignment="Center"
                                                                  Style="{StaticResource CompactUsageBarStyle}"
                                                                  Value="{Binding RemainingRatio, Mode=OneWay}" />
+                                                    <controls:CompactUsageMarker Height="17"
+                                                            VerticalAlignment="Center"
+                                                            IsHitTestVisible="False"
+                                                            ShowPositionMarker="False"
+                                                            RemainingRatio="{Binding RemainingRatio}"
+                                                            FillBrush="{Binding Foreground, ElementName=UsageBar}"
+                                                            TimeDivisionCount="{Binding TimeDivisionCount}"
+                                                            ShowTimeMarkers="{Binding DataContext.ShowTimeMarkers, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
+                                                            MarkerBrush="{DynamicResource TextBrush}" />
                                                     <Grid Margin="6,0"
                                                           IsHitTestVisible="False">
                                                         <TextBlock HorizontalAlignment="Left"
@@ -788,10 +868,19 @@
                                             <DataTemplate>
                                                 <Grid Height="4"
                                                       Margin="0,1">
-                                                    <ProgressBar Height="3"
+                                                    <ProgressBar x:Name="UsageBar"
+                                                                 Height="3"
                                                                  VerticalAlignment="Center"
                                                                  Style="{StaticResource CompactUsageBarStyle}"
                                                                  Value="{Binding RemainingRatio, Mode=OneWay}" />
+                                                    <controls:CompactUsageMarker Height="4"
+                                                            IsHitTestVisible="False"
+                                                            ShowPositionMarker="False"
+                                                            RemainingRatio="{Binding RemainingRatio}"
+                                                            FillBrush="{Binding Foreground, ElementName=UsageBar}"
+                                                            TimeDivisionCount="{Binding TimeDivisionCount}"
+                                                            ShowTimeMarkers="{Binding DataContext.ShowTimeMarkers, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
+                                                            MarkerBrush="{DynamicResource TextBrush}" />
                                                 </Grid>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
@@ -810,11 +899,6 @@
                             Width="86"
                             Height="34"
                             VerticalAlignment="Center"
-                            Padding="5,2"
-                            Background="{DynamicResource SurfaceBrush}"
-                            BorderBrush="{DynamicResource BorderBrush}"
-                            BorderThickness="1"
-                            CornerRadius="6"
                             ToolTip="{Binding SystemResources.ResourceToolTip, ElementName=WidgetRoot}">
                         <Border.Style>
                             <Style TargetType="Border">
@@ -826,6 +910,21 @@
                                         <Setter Property="Margin"
                                                 Value="0,0,0,5" />
                                     </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsResourceMetricsCardEnabled, ElementName=WidgetRoot}"
+                                                 Value="True">
+                                        <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+                                        <Setter Property="BorderThickness" Value="1" />
+                                        <Setter Property="CornerRadius" Value="6" />
+                                        <Setter Property="Padding" Value="5,2" />
+                                    </DataTrigger>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding IsResourceMetricsCardEnabled, ElementName=WidgetRoot}" Value="True" />
+                                            <Condition Binding="{Binding IsDockedToVerticalTaskbar, ElementName=WidgetRoot}" Value="True" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Padding" Value="2" />
+                                    </MultiDataTrigger>
                                 </Style.Triggers>
                             </Style>
                         </Border.Style>
@@ -843,12 +942,19 @@
                                         </Style.Triggers>
                                     </Style>
                                 </Grid.Style>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="13" />
-                                    <RowDefinition Height="*" />
-                                </Grid.RowDefinitions>
-                                <StackPanel Orientation="Horizontal">
-                                    <StackPanel Orientation="Horizontal">
+                                <controls:UsageSparkline BaselineBrush="{DynamicResource TrackBrush}"
+                                                         IsHitTestVisible="False"
+                                                         SecondaryStroke="{DynamicResource WarningBrush}"
+                                                         SecondaryValues="{Binding SystemResources.MemoryHistory, ElementName=WidgetRoot}"
+                                                         Stroke="{DynamicResource SafeBrush}"
+                                                         StrokeThickness="1.4"
+                                                         Values="{Binding SystemResources.CpuHistory, ElementName=WidgetRoot}" />
+                                <StackPanel Panel.ZIndex="1"
+                                            VerticalAlignment="Top"
+                                            IsHitTestVisible="False"
+                                            Orientation="Horizontal">
+                                    <StackPanel Background="{DynamicResource WidgetBrush}"
+                                                Orientation="Horizontal">
                                         <TextBlock Foreground="{DynamicResource SafeBrush}"
                                                    FontSize="8"
                                                    FontWeight="SemiBold"
@@ -860,6 +966,7 @@
                                                    Text="{Binding SystemResources.CpuUsageText, ElementName=WidgetRoot}" />
                                     </StackPanel>
                                     <StackPanel Margin="5,0,0,0"
+                                                Background="{DynamicResource WidgetBrush}"
                                                 Orientation="Horizontal">
                                         <TextBlock Foreground="{DynamicResource WarningBrush}"
                                                    FontSize="8"
@@ -872,21 +979,8 @@
                                                    Text="{Binding SystemResources.MemoryUsageText, ElementName=WidgetRoot}" />
                                     </StackPanel>
                                 </StackPanel>
-                                <controls:UsageSparkline Grid.Row="1"
-                                                         Margin="0,1,0,0"
-                                                         BaselineBrush="{DynamicResource TrackBrush}"
-                                                         IsHitTestVisible="False"
-                                                         SecondaryStroke="{DynamicResource WarningBrush}"
-                                                         SecondaryValues="{Binding SystemResources.MemoryHistory, ElementName=WidgetRoot}"
-                                                         Stroke="{DynamicResource SafeBrush}"
-                                                         StrokeThickness="1.4"
-                                                         Values="{Binding SystemResources.CpuHistory, ElementName=WidgetRoot}" />
                             </Grid>
                             <controls:UsageSparkline x:Name="NarrowResourceContent"
-                                                     Width="22"
-                                                     Height="26"
-                                                     HorizontalAlignment="Center"
-                                                     VerticalAlignment="Center"
                                                      BaselineBrush="{DynamicResource TrackBrush}"
                                                      IsHitTestVisible="False"
                                                      SecondaryStroke="{DynamicResource WarningBrush}"
@@ -899,6 +993,13 @@
                                         <Setter Property="Visibility"
                                                 Value="Collapsed" />
                                         <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsResourceMetricsCardEnabled, ElementName=WidgetRoot}"
+                                                         Value="True">
+                                                <Setter Property="Width" Value="22" />
+                                                <Setter Property="Height" Value="26" />
+                                                <Setter Property="HorizontalAlignment" Value="Center" />
+                                                <Setter Property="VerticalAlignment" Value="Center" />
+                                            </DataTrigger>
                                             <DataTrigger
                                                 Binding="{Binding IsDockedToVerticalTaskbar, ElementName=WidgetRoot}"
                                                 Value="True">

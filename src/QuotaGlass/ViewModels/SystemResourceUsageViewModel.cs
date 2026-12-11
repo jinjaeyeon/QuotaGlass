@@ -1,4 +1,5 @@
 using QuotaGlass.Models;
+using QuotaGlass.Services;
 
 namespace QuotaGlass.ViewModels;
 
@@ -12,6 +13,24 @@ public sealed class SystemResourceUsageViewModel : ObservableObject
     private double? _memoryUsagePercent;
     private ulong _usedMemoryBytes;
     private ulong _totalMemoryBytes;
+    private int _refreshIntervalSeconds = TaskbarWidgetSettingsStore.DefaultResourceRefreshIntervalSeconds;
+
+    public int RefreshIntervalSeconds
+    {
+        get => _refreshIntervalSeconds;
+        set
+        {
+            var seconds = TaskbarWidgetSettingsStore.ResourceRefreshIntervalsSeconds.Contains(value)
+                ? value
+                : TaskbarWidgetSettingsStore.DefaultResourceRefreshIntervalSeconds;
+            if (SetProperty(ref _refreshIntervalSeconds, seconds))
+            {
+                RaisePropertyChanged(nameof(CpuToolTip));
+                RaisePropertyChanged(nameof(ResourceToolTip));
+                RaisePropertyChanged(nameof(MemoryToolTip));
+            }
+        }
+    }
 
     public double? CpuUsagePercent
     {
@@ -34,10 +53,10 @@ public sealed class SystemResourceUsageViewModel : ObservableObject
     public string MemoryUsageText => FormatPercent(MemoryUsagePercent);
 
     public string CpuToolTip =>
-        $"CPU 사용량 {CpuUsageText} · 5초 간격";
+        $"CPU 사용량 {CpuUsageText}, {RefreshIntervalSeconds}초 간격";
 
     public string ResourceToolTip =>
-        $"CPU {CpuUsageText} · 메모리 {MemoryUsageText} · 5초 간격";
+        $"CPU {CpuUsageText}, 메모리 {MemoryUsageText}, {RefreshIntervalSeconds}초 간격";
 
     public string MemoryToolTip
     {
@@ -46,12 +65,12 @@ public sealed class SystemResourceUsageViewModel : ObservableObject
             if (MemoryUsagePercent is not { } usage ||
                 _totalMemoryBytes == 0)
             {
-                return "메모리 사용량 확인 중… · 5초 간격";
+                return $"메모리 사용량 확인 중…, {RefreshIntervalSeconds}초 간격";
             }
 
-            return $"메모리 사용량 {usage:0}% · " +
+            return $"메모리 사용량 {usage:0}%, " +
                    $"{FormatBytes(_usedMemoryBytes)} / " +
-                   $"{FormatBytes(_totalMemoryBytes)} · 5초 간격";
+                   $"{FormatBytes(_totalMemoryBytes)}, {RefreshIntervalSeconds}초 간격";
         }
     }
 

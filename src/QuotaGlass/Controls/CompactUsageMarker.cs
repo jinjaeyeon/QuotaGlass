@@ -1,7 +1,10 @@
 using System.Windows;
 using System.Windows.Media;
 using Brush = System.Windows.Media.Brush;
+using Brushes = System.Windows.Media.Brushes;
 using Color = System.Windows.Media.Color;
+using Pen = System.Windows.Media.Pen;
+using Point = System.Windows.Point;
 using Rect = System.Windows.Rect;
 using Size = System.Windows.Size;
 
@@ -13,6 +16,67 @@ public sealed class CompactUsageMarker : FrameworkElement
         new SolidColorBrush(Color.FromRgb(247, 248, 250));
     private static readonly Brush DefaultWarning =
         new SolidColorBrush(Color.FromRgb(255, 113, 133));
+
+    public static readonly DependencyProperty RemainingRatioProperty =
+        DependencyProperty.Register(
+            nameof(RemainingRatio),
+            typeof(double),
+            typeof(CompactUsageMarker),
+            new FrameworkPropertyMetadata(0d, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public static readonly DependencyProperty FillBrushProperty =
+        RegisterBrush(nameof(FillBrush), Brushes.Transparent);
+
+    public double RemainingRatio
+    {
+        get => (double)GetValue(RemainingRatioProperty);
+        set => SetValue(RemainingRatioProperty, value);
+    }
+
+    public Brush FillBrush
+    {
+        get => (Brush)GetValue(FillBrushProperty);
+        set => SetValue(FillBrushProperty, value);
+    }
+
+    public static readonly DependencyProperty TimeDivisionCountProperty =
+        DependencyProperty.Register(
+            nameof(TimeDivisionCount),
+            typeof(int),
+            typeof(CompactUsageMarker),
+            new FrameworkPropertyMetadata(0, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public static readonly DependencyProperty ShowTimeMarkersProperty =
+        DependencyProperty.Register(
+            nameof(ShowTimeMarkers),
+            typeof(bool),
+            typeof(CompactUsageMarker),
+            new FrameworkPropertyMetadata(true, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public static readonly DependencyProperty ShowPositionMarkerProperty =
+        DependencyProperty.Register(
+            nameof(ShowPositionMarker),
+            typeof(bool),
+            typeof(CompactUsageMarker),
+            new FrameworkPropertyMetadata(true, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public int TimeDivisionCount
+    {
+        get => (int)GetValue(TimeDivisionCountProperty);
+        set => SetValue(TimeDivisionCountProperty, value);
+    }
+
+    public bool ShowTimeMarkers
+    {
+        get => (bool)GetValue(ShowTimeMarkersProperty);
+        set => SetValue(ShowTimeMarkersProperty, value);
+    }
+
+    public bool ShowPositionMarker
+    {
+        get => (bool)GetValue(ShowPositionMarkerProperty);
+        set => SetValue(ShowPositionMarkerProperty, value);
+    }
 
     public static readonly DependencyProperty PositionRatioProperty =
         DependencyProperty.Register(
@@ -67,7 +131,7 @@ public sealed class CompactUsageMarker : FrameworkElement
             double.IsInfinity(availableSize.Width)
                 ? 120
                 : Math.Max(0, availableSize.Width),
-            17);
+            Math.Clamp(availableSize.Height, 0, 17));
 
     protected override void OnRender(DrawingContext drawingContext)
     {
@@ -83,6 +147,36 @@ public sealed class CompactUsageMarker : FrameworkElement
         const double markerWidth = 1;
         const double horizontalInset = 1;
         var drawableWidth = Math.Max(0, width - horizontalInset * 2);
+        if (ShowTimeMarkers && TimeDivisionCount is > 1 and <= 7)
+        {
+            var remaining = Math.Clamp(RemainingRatio, 0, 1);
+            var contrastBrush = FillBrush is SolidColorBrush fill &&
+                                fill.Color.R * 0.299 + fill.Color.G * 0.587 + fill.Color.B * 0.114 < 128
+                ? Brushes.White
+                : Brushes.Black;
+            var filledTimeMarkerPen = new Pen(contrastBrush, 1);
+            filledTimeMarkerPen.Freeze();
+            var timeMarkerPen = new Pen(MarkerBrush, 1);
+            timeMarkerPen.Freeze();
+            for (var index = 1; index < TimeDivisionCount; index++)
+            {
+                var timeRatio = (double)index / TimeDivisionCount;
+                var x = horizontalInset + drawableWidth * timeRatio;
+                var isFilled = timeRatio <= remaining;
+                drawingContext.PushOpacity(isFilled ? 0.75 : 0.15);
+                drawingContext.DrawLine(
+                    isFilled ? filledTimeMarkerPen : timeMarkerPen,
+                    new Point(x, Math.Max(0, height - 3)),
+                    new Point(x, height - 1));
+                drawingContext.Pop();
+            }
+        }
+
+        if (!ShowPositionMarker)
+        {
+            return;
+        }
+
         var ratio = Math.Clamp(PositionRatio, 0, 1);
         var markerX = horizontalInset + drawableWidth * ratio;
         var markerHeight = Math.Min(11, Math.Max(4, height - 4));

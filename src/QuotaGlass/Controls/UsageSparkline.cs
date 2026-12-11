@@ -151,6 +151,7 @@ public sealed class UsageSparkline : FrameworkElement
             StartLineCap = PenLineCap.Round,
             EndLineCap = PenLineCap.Round
         };
+        pen.Freeze();
 
         if (values.Count == 1)
         {
@@ -164,17 +165,24 @@ public sealed class UsageSparkline : FrameworkElement
             return;
         }
 
-        var previous = ToPoint(values[0], 0, width, height);
-        for (var index = 1; index < values.Count; index++)
+        var geometry = new StreamGeometry();
+        using (var context = geometry.Open())
         {
-            var current = ToPoint(
-                values[index],
-                index * (width - 1) / (values.Count - 1),
-                width,
-                height);
-            drawingContext.DrawLine(pen, previous, current);
-            previous = current;
+            context.BeginFigure(ToPoint(values[0], 0, width, height), false, false);
+            for (var index = 1; index < values.Count; index++)
+            {
+                context.LineTo(
+                    ToPoint(
+                        values[index],
+                        index * (width - 1) / (values.Count - 1),
+                        width,
+                        height),
+                    true,
+                    false);
+            }
         }
+        geometry.Freeze();
+        drawingContext.DrawGeometry(null, pen, geometry);
     }
 
     private static WpfPoint ToPoint(
