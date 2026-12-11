@@ -44,6 +44,9 @@ public sealed class MeterUsageViewModel
     public bool IsReset { get; }
     public DateTimeOffset ResetsAt { get; }
     public TimeSpan ResetPeriod { get; }
+    public int TimeDivisionCount => ResetPeriod == TimeSpan.FromHours(5)
+        ? 5
+        : ResetPeriod == TimeSpan.FromDays(7) ? 7 : 0;
     public string RemainingText { get; }
     public string CompactRemainingText { get; }
     public string RemainingWithResetText { get; }
