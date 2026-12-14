@@ -665,6 +665,17 @@ const string antigravityQuotaFixture =
                 "resetTime": "2026-07-24T10:44:03Z"
               }
             ]
+          },
+          {
+            "displayName": "Claude and GPT models",
+            "buckets": [
+              {
+                "bucketId": "claude-gpt-weekly",
+                "window": "weekly",
+                "remainingFraction": 0,
+                "resetTime": "2026-07-30T05:44:03Z"
+              }
+            ]
           }
         ]
       }
@@ -672,7 +683,14 @@ const string antigravityQuotaFixture =
     """;
 var antigravityMeters = AntigravityQuotaParser.Parse(
     antigravityQuotaFixture);
-Require(antigravityMeters.Count == 2, "Antigravity quota bucket 개수");
+Require(antigravityMeters.Count == 3, "Antigravity quota bucket 개수");
+var antigravityWidget = new ProviderUsageViewModel(
+    snapshots.Single(snapshot => snapshot.Provider == "antigravity") with { Meters = antigravityMeters },
+    now);
+Require(
+    antigravityWidget.CompactMeters.Select(meter => meter.CompactLabel)
+        .SequenceEqual(["5H G", "주간 G", "주간 C/G"]),
+    "Antigravity 위젯에서 모델별 한도 3개 구분");
 Require(
     Approximately(
         antigravityMeters.Single(item => item.Id == "gemini-5h")

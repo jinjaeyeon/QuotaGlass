@@ -42,7 +42,7 @@ public sealed class ProviderUsageViewModel
         SecondaryMeters = Meters.Skip(1).ToArray();
         CompactMeters = meters
             .OrderBy(meter => meter.ResetPeriod)
-            .Take(2)
+            .Take(3)
             .ToArray();
         CompactToolTip = BuildCompactToolTip();
     }

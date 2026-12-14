@@ -158,6 +158,7 @@ public sealed class CompactUsageMarker : FrameworkElement
             filledTimeMarkerPen.Freeze();
             var timeMarkerPen = new Pen(MarkerBrush, 1);
             timeMarkerPen.Freeze();
+            var tickHeight = height is >= 10 and <= 12 ? 1 : 2;
             for (var index = 1; index < TimeDivisionCount; index++)
             {
                 var timeRatio = (double)index / TimeDivisionCount;
@@ -166,7 +167,7 @@ public sealed class CompactUsageMarker : FrameworkElement
                 drawingContext.PushOpacity(0.75);
                 drawingContext.DrawLine(
                     isFilled ? filledTimeMarkerPen : timeMarkerPen,
-                    new Point(x, Math.Max(0, height - 3)),
+                    new Point(x, Math.Max(0, height - 1 - tickHeight)),
                     new Point(x, height - 1));
                 drawingContext.Pop();
             }

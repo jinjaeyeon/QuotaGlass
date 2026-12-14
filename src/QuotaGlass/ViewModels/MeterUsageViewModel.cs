@@ -57,6 +57,14 @@ public sealed class MeterUsageViewModel
 
     private static string FormatCompactLabel(string label)
     {
+        var groupSuffix = label.StartsWith("Gemini Models", StringComparison.OrdinalIgnoreCase)
+            ? " G"
+            : label.StartsWith("Claude and GPT", StringComparison.OrdinalIgnoreCase) ? " C/G" : "";
+        if (groupSuffix.Length > 0 && label.EndsWith("5시간", StringComparison.Ordinal))
+        {
+            return "5H" + groupSuffix;
+        }
+
         if (label.Contains("월간", StringComparison.Ordinal))
         {
             return "월간";
@@ -64,7 +72,7 @@ public sealed class MeterUsageViewModel
 
         if (label.Contains("주간", StringComparison.Ordinal))
         {
-            return "주간";
+            return "주간" + groupSuffix;
         }
 
         var hourIndex = label.IndexOf("시간", StringComparison.Ordinal);
