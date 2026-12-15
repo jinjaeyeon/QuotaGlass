@@ -942,9 +942,108 @@
                             Width="86"
                             Height="34"
                             VerticalAlignment="Center"
-                            ToolTip="{Binding SystemResources.ResourceToolTip, ElementName=WidgetRoot}">
+                            ToolTipService.InitialShowDelay="500"
+                            ToolTipService.ShowDuration="60000">
+                        <Border.ToolTip>
+                            <ToolTip x:Name="ResourceDetailsToolTip"
+                                     Foreground="{DynamicResource TextBrush}">
+                                <ToolTip.Template>
+                                    <ControlTemplate TargetType="ToolTip">
+                                        <Border Background="{DynamicResource ContextMenuBrush}"
+                                                BorderBrush="{DynamicResource BorderBrush}"
+                                                BorderThickness="1" CornerRadius="9" Padding="12">
+                                            <ContentPresenter />
+                                        </Border>
+                                    </ControlTemplate>
+                                </ToolTip.Template>
+                                <StackPanel>
+                                    <TextBlock Text="CPU / 메모리 사용량" FontSize="14" FontWeight="SemiBold" />
+                                    <DockPanel Margin="0,6,0,8" LastChildFill="False">
+                                        <TextBlock Text="{Binding CpuUsageText, StringFormat=CPU 전체 {0}}"
+                                                   Foreground="{DynamicResource SafeBrush}" FontWeight="SemiBold" />
+                                        <TextBlock DockPanel.Dock="Right" Margin="16,0,0,0" FontWeight="SemiBold"
+                                                   Text="{Binding MemoryUsageSummary, StringFormat=RAM {0}}" />
+                                    </DockPanel>
+                                    <Border Height="1" Background="{DynamicResource BorderBrush}" />
+                                    <TextBlock Margin="0,8,0,4" Text="논리 프로세서"
+                                               Foreground="{DynamicResource MutedTextBrush}" FontWeight="SemiBold" />
+                                    <TextBlock Text="논리 프로세서 사용량 확인 중"
+                                               Foreground="{DynamicResource MutedTextBrush}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding LogicalProcessors.Count}" Value="0">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <ItemsControl ItemsSource="{Binding LogicalProcessors}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <UniformGrid Columns="{Binding LogicalProcessorColumns}" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid Width="156" Margin="0,1,12,1">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="25" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="38" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock FontSize="11"
+                                                               Text="{Binding Index, StringFormat={}{0:00}}" />
+                                                    <TextBlock Grid.Column="1" Width="14" FontSize="10" FontWeight="SemiBold"
+                                                               Text="{Binding CoreType}">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Foreground" Value="{DynamicResource SafeBrush}" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding CoreType}" Value="E">
+                                                                        <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding CoreType}" Value="{x:Null}">
+                                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                    <controls:AnimatedUsageBar Grid.Column="2" Height="4" VerticalAlignment="Center"
+                                                                               Maximum="100" IsHitTestVisible="False"
+                                                                               UsagePercent="{Binding UsagePercent}"
+                                                                               SampleIntervalSeconds="{Binding DataContext.RefreshIntervalSeconds, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                               Foreground="{DynamicResource SafeBrush}"
+                                                                               Background="{DynamicResource TrackBrush}">
+                                                        <ProgressBar.Template>
+                                                            <ControlTemplate TargetType="ProgressBar">
+                                                                <Border Background="{TemplateBinding Background}" CornerRadius="2">
+                                                                    <Grid x:Name="PART_Track">
+                                                                        <Border x:Name="PART_Indicator" HorizontalAlignment="Left"
+                                                                                Background="{TemplateBinding Foreground}"
+                                                                                CornerRadius="2" />
+                                                                    </Grid>
+                                                                </Border>
+                                                            </ControlTemplate>
+                                                        </ProgressBar.Template>
+                                                    </controls:AnimatedUsageBar>
+                                                    <TextBlock Grid.Column="3" FontSize="11" FontWeight="SemiBold"
+                                                               HorizontalAlignment="Right"
+                                                               Text="{Binding UsageText}" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </ToolTip>
+                        </Border.ToolTip>
                         <Border.Style>
                             <Style TargetType="Border">
+                                <Setter Property="Background" Value="Transparent" />
                                 <Setter Property="Margin"
                                         Value="0,0,8,0" />
                                 <Style.Triggers>

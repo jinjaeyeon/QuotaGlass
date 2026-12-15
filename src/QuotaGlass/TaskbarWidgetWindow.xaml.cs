@@ -14,6 +14,7 @@ using Brushes = System.Windows.Media.Brushes;
 using WpfMenuItem = System.Windows.Controls.MenuItem;
 using WpfPopup = System.Windows.Controls.Primitives.Popup;
 using WpfTextBlock = System.Windows.Controls.TextBlock;
+using WpfToolTipService = System.Windows.Controls.ToolTipService;
 
 namespace QuotaGlass;
 
@@ -54,6 +55,7 @@ public partial class TaskbarWidgetWindow : Window
     private readonly SystemResourceMonitor _resourceMonitor = new();
     private readonly DispatcherTimer _positionTimer;
     private readonly DispatcherTimer _resourceTimer;
+    private LogicalProcessorMonitor? _logicalProcessorMonitor;
     private readonly HashSet<string> _selectedProviderIds;
     private readonly LowLevelMouseProc _mouseHookCallback;
     private double? _positionRatio;
@@ -173,6 +175,8 @@ public partial class TaskbarWidgetWindow : Window
         Action<PreparedAppUpdate> restartWithUpdate)
     {
         InitializeComponent();
+        WpfToolTipService.SetPlacementTarget(ResourceMetricsBorder, WidgetChrome);
+        ResourceDetailsToolTip.DataContext = SystemResources;
 
         DataContext = viewModel;
         _viewModel = viewModel;
@@ -228,6 +232,7 @@ public partial class TaskbarWidgetWindow : Window
             Interval = TimeSpan.FromSeconds(SystemResources.RefreshIntervalSeconds)
         };
         _resourceTimer.Tick += OnResourceTimerTick;
+        ResourceMetricsPanel.IsVisibleChanged += ResourceMetricsPanel_IsVisibleChanged;
 
         foreach (var seconds in TaskbarWidgetSettingsStore.ResourceRefreshIntervalsSeconds)
         {
@@ -312,6 +317,7 @@ public partial class TaskbarWidgetWindow : Window
         _positionTimer.Start();
         SampleSystemResources();
         _resourceTimer.Start();
+        UpdateLogicalProcessorSampling();
     }
 
     private void OnSizeChanged(object sender, SizeChangedEventArgs e) =>
@@ -865,6 +871,36 @@ public partial class TaskbarWidgetWindow : Window
     private void OnResourceTimerTick(object? sender, EventArgs e) =>
         SampleSystemResources();
 
+    private void ResourceMetricsPanel_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e) =>
+        UpdateLogicalProcessorSampling();
+
+    private void UpdateLogicalProcessorSampling()
+    {
+        if (_isClosed || !ResourceMetricsPanel.IsVisible)
+        {
+            StopLogicalProcessorSampling();
+            return;
+        }
+
+        if (_logicalProcessorMonitor is not null)
+        {
+            return;
+        }
+
+        _logicalProcessorMonitor = new LogicalProcessorMonitor();
+        var initial = _logicalProcessorMonitor.Sample();
+        if (SystemResources.LogicalProcessors.Count == 0)
+        {
+            SystemResources.UpdateLogicalProcessors(initial);
+        }
+    }
+
+    private void StopLogicalProcessorSampling()
+    {
+        _logicalProcessorMonitor?.Dispose();
+        _logicalProcessorMonitor = null;
+    }
+
     private void SampleSystemResources()
     {
         if (_isClosed)
@@ -875,6 +911,10 @@ public partial class TaskbarWidgetWindow : Window
         try
         {
             SystemResources.Apply(_resourceMonitor.Sample());
+            if (_logicalProcessorMonitor is { } monitor)
+            {
+                SystemResources.UpdateLogicalProcessors(monitor.Sample());
+            }
         }
         catch
         {
@@ -2077,6 +2117,9 @@ public partial class TaskbarWidgetWindow : Window
             System.Windows.HorizontalAlignment.Left;
         IsVerticalLayout = useVerticalLayout;
         IsDockedToVerticalTaskbar = isDockedToVerticalTaskbar;
+        WpfToolTipService.SetPlacement(ResourceMetricsBorder, useVerticalLayout
+            ? System.Windows.Controls.Primitives.PlacementMode.Right
+            : System.Windows.Controls.Primitives.PlacementMode.Top);
         WidgetChrome.MinWidth = isDockedToVerticalTaskbar ? 0 : 68;
         WidgetChrome.Padding = isDockedToVerticalTaskbar
             ? new System.Windows.Thickness(2, 4, 2, 4)
@@ -2176,6 +2219,8 @@ public partial class TaskbarWidgetWindow : Window
         _positionTimer.Tick -= OnPositionTimerTick;
         _resourceTimer.Stop();
         _resourceTimer.Tick -= OnResourceTimerTick;
+        StopLogicalProcessorSampling();
+        ResourceMetricsPanel.IsVisibleChanged -= ResourceMetricsPanel_IsVisibleChanged;
         _viewModel.Providers.CollectionChanged -= OnProvidersChanged;
         SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
         _updateService.StateChanged -= OnUpdateStateChanged;
