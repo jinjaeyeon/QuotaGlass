@@ -92,6 +92,39 @@ public partial class TaskbarWidgetWindow : Window
 
     public SystemResourceUsageViewModel SystemResources { get; } = new();
 
+    public static readonly DependencyProperty IsResourceMetricsCardEnabledProperty =
+        DependencyProperty.Register(
+            nameof(IsResourceMetricsCardEnabled),
+            typeof(bool),
+            typeof(TaskbarWidgetWindow),
+            new PropertyMetadata(true));
+
+    public bool IsResourceMetricsCardEnabled
+    {
+        get => (bool)GetValue(IsResourceMetricsCardEnabledProperty);
+        private set => SetValue(IsResourceMetricsCardEnabledProperty, value);
+    }
+
+    public static readonly DependencyProperty IsResourceGraphFillEnabledProperty =
+        DependencyProperty.Register(nameof(IsResourceGraphFillEnabled), typeof(bool),
+            typeof(TaskbarWidgetWindow), new PropertyMetadata(false));
+
+    public bool IsResourceGraphFillEnabled
+    {
+        get => (bool)GetValue(IsResourceGraphFillEnabledProperty);
+        private set => SetValue(IsResourceGraphFillEnabledProperty, value);
+    }
+
+    public static readonly DependencyProperty IsResourceGraphSmoothScrollEnabledProperty =
+        DependencyProperty.Register(nameof(IsResourceGraphSmoothScrollEnabled), typeof(bool),
+            typeof(TaskbarWidgetWindow), new PropertyMetadata(false));
+
+    public bool IsResourceGraphSmoothScrollEnabled
+    {
+        get => (bool)GetValue(IsResourceGraphSmoothScrollEnabledProperty);
+        private set => SetValue(IsResourceGraphSmoothScrollEnabledProperty, value);
+    }
+
     public static readonly DependencyProperty IsVerticalLayoutProperty =
         DependencyProperty.Register(
             nameof(IsVerticalLayout),
@@ -173,6 +206,10 @@ public partial class TaskbarWidgetWindow : Window
             TaskbarWidgetSettingsStore.LoadBackgroundEnabled();
         _resourceMetricsEnabled =
             TaskbarWidgetSettingsStore.LoadResourceMetricsEnabled();
+        IsResourceMetricsCardEnabled =
+            TaskbarWidgetSettingsStore.LoadResourceMetricsCardEnabled();
+        IsResourceGraphFillEnabled = TaskbarWidgetSettingsStore.LoadResourceGraphFillEnabled();
+        IsResourceGraphSmoothScrollEnabled = TaskbarWidgetSettingsStore.LoadResourceGraphSmoothScrollEnabled();
         _antiAliasingEnabled =
             TaskbarWidgetSettingsStore.LoadAntiAliasingEnabled();
         ApplyRenderingSettings();
@@ -184,11 +221,34 @@ public partial class TaskbarWidgetWindow : Window
             Interval = TimeSpan.FromMilliseconds(500)
         };
         _positionTimer.Tick += OnPositionTimerTick;
+        SystemResources.RefreshIntervalSeconds =
+            TaskbarWidgetSettingsStore.LoadResourceRefreshIntervalSeconds();
         _resourceTimer = new DispatcherTimer
         {
-            Interval = TimeSpan.FromSeconds(5)
+            Interval = TimeSpan.FromSeconds(SystemResources.RefreshIntervalSeconds)
         };
         _resourceTimer.Tick += OnResourceTimerTick;
+
+        foreach (var seconds in TaskbarWidgetSettingsStore.ResourceRefreshIntervalsSeconds)
+        {
+            var item = new WpfMenuItem
+            {
+                Header = $"{seconds}초",
+                Tag = seconds,
+                IsCheckable = true,
+                StaysOpenOnClick = true,
+                Icon = new WpfTextBlock
+                {
+                    HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    FontSize = 12
+                }
+            };
+            item.Click += ResourceRefreshIntervalMenuItem_Click;
+            SystemResourceMetricsMenuItem.Items.Add(item);
+        }
+        UpdateResourceMetricsMenuItem();
+        UpdateResourceRefreshIntervalMenuItems();
 
         SourceInitialized += OnSourceInitialized;
         Loaded += OnLoaded;
@@ -590,6 +650,9 @@ public partial class TaskbarWidgetWindow : Window
         UpdateWidgetTransparencyMenuItems();
         UpdateWidgetBackgroundMenuItem();
         UpdateResourceMetricsMenuItem();
+        UpdateResourceRefreshIntervalMenuItems();
+        TimeMarkersMenuItem.IsChecked = _viewModel.ShowTimeMarkers;
+        TimeMarkersCheckGlyph.Text = _viewModel.ShowTimeMarkers ? "✓" : string.Empty;
         UpdateAntiAliasingMenuItem();
         UpdateThemeMenuItems();
         UpdateUpdateMenuItems();
@@ -872,10 +935,72 @@ public partial class TaskbarWidgetWindow : Window
         RoutedEventArgs e) =>
         SetWidgetBackgroundEnabled(WidgetBackgroundMenuItem.IsChecked);
 
+    private void ResourceRefreshIntervalMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not WpfMenuItem { Tag: double seconds })
+        {
+            return;
+        }
+
+        SystemResources.RefreshIntervalSeconds = seconds;
+        _resourceTimer.Interval = TimeSpan.FromSeconds(SystemResources.RefreshIntervalSeconds);
+        TaskbarWidgetSettingsStore.SaveResourceRefreshIntervalSeconds(
+            SystemResources.RefreshIntervalSeconds);
+        UpdateResourceRefreshIntervalMenuItems();
+    }
+
+    private void UpdateResourceRefreshIntervalMenuItems()
+    {
+        foreach (var item in SystemResourceMetricsMenuItem.Items.OfType<WpfMenuItem>())
+        {
+            if (item.Tag is not double seconds)
+            {
+                continue;
+            }
+
+            item.IsChecked = seconds == SystemResources.RefreshIntervalSeconds;
+            if (item.Icon is WpfTextBlock checkGlyph)
+            {
+                checkGlyph.Text = item.IsChecked ? "✓" : string.Empty;
+            }
+        }
+    }
+
+    private void ResourceMetricsCardMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        IsResourceMetricsCardEnabled = ResourceMetricsCardMenuItem.IsChecked;
+        TaskbarWidgetSettingsStore.SaveResourceMetricsCardEnabled(
+            IsResourceMetricsCardEnabled);
+        UpdateResourceMetricsMenuItem();
+    }
+
+    private void TimeMarkersMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        _viewModel.ShowTimeMarkers = TimeMarkersMenuItem.IsChecked;
+        TimeMarkersCheckGlyph.Text = _viewModel.ShowTimeMarkers ? "✓" : string.Empty;
+    }
+
+    private void ResourceGraphFillMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        IsResourceGraphFillEnabled = ResourceGraphFillMenuItem.IsChecked;
+        TaskbarWidgetSettingsStore.SaveResourceGraphFillEnabled(IsResourceGraphFillEnabled);
+        UpdateResourceMetricsMenuItem();
+    }
+
+    private void ResourceGraphSmoothScrollMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        IsResourceGraphSmoothScrollEnabled = ResourceGraphSmoothScrollMenuItem.IsChecked;
+        TaskbarWidgetSettingsStore.SaveResourceGraphSmoothScrollEnabled(IsResourceGraphSmoothScrollEnabled);
+        UpdateResourceMetricsMenuItem();
+    }
+
     private void SystemResourceMetricsMenuItem_Click(
         object sender,
-        RoutedEventArgs e) =>
-        SetResourceMetricsEnabled(SystemResourceMetricsMenuItem.IsChecked);
+        RoutedEventArgs e)
+    {
+        SetResourceMetricsEnabled(SystemResourceMetricsCheckBox.IsChecked == true);
+        e.Handled = true;
+    }
 
     private void StartWithWindowsMenuItem_Click(
         object sender,
@@ -1861,9 +1986,14 @@ public partial class TaskbarWidgetWindow : Window
     private void UpdateResourceMetricsMenuItem()
     {
         SystemResourceMetricsMenuItem.IsChecked = _resourceMetricsEnabled;
-        SystemResourceMetricsCheckGlyph.Text = _resourceMetricsEnabled
+        ResourceMetricsCardMenuItem.IsChecked = IsResourceMetricsCardEnabled;
+        ResourceMetricsCardCheckGlyph.Text = IsResourceMetricsCardEnabled
             ? "✓"
             : string.Empty;
+        ResourceGraphFillMenuItem.IsChecked = IsResourceGraphFillEnabled;
+        ResourceGraphFillCheckGlyph.Text = IsResourceGraphFillEnabled ? "✓" : string.Empty;
+        ResourceGraphSmoothScrollMenuItem.IsChecked = IsResourceGraphSmoothScrollEnabled;
+        ResourceGraphSmoothScrollCheckGlyph.Text = IsResourceGraphSmoothScrollEnabled ? "✓" : string.Empty;
     }
 
     private void UpdateAntiAliasingMenuItem()
@@ -1935,9 +2065,6 @@ public partial class TaskbarWidgetWindow : Window
             : useVerticalLayout
                 ? ProviderCardWidth
                 : CompactResourceMetricsWidth;
-        ResourceMetricsBorder.Padding = isDockedToVerticalTaskbar
-            ? new System.Windows.Thickness(2)
-            : new System.Windows.Thickness(5, 2, 5, 2);
         WidgetChrome.Cursor = _freeMovementEnabled
             ? System.Windows.Input.Cursors.SizeAll
             : System.Windows.Input.Cursors.SizeWE;

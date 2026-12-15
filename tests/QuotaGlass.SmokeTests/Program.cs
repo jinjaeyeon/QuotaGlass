@@ -68,6 +68,16 @@ Require(
     resourceUsage.CpuHistory.Count == 1 &&
     resourceUsage.MemoryHistory.Count == 1,
     "시스템 리소스 표시와 첫 이력 샘플");
+var resourceTooltipChanges = new List<string?>();
+resourceUsage.PropertyChanged += (_, e) => resourceTooltipChanges.Add(e.PropertyName);
+resourceUsage.RefreshIntervalSeconds = 2;
+Require(
+    resourceUsage.ResourceToolTip.EndsWith("2초 간격", StringComparison.Ordinal) &&
+    resourceUsage.CpuToolTip.EndsWith("2초 간격", StringComparison.Ordinal) &&
+    resourceUsage.MemoryToolTip.EndsWith("2초 간격", StringComparison.Ordinal) &&
+    resourceTooltipChanges.Contains(nameof(SystemResourceUsageViewModel.ResourceToolTip)) &&
+    resourceUsage.CpuHistory.Count == 1,
+    "갱신 주기 변경은 이력을 유지하고 툴팁에 즉시 반영");
 for (var sample = 0; sample < SystemResourceUsageViewModel.MaxHistorySamples + 3; sample++)
 {
     resourceUsage.Apply(
@@ -93,6 +103,11 @@ Require(
     "Windows 시스템 리소스 샘플 수집");
 
 var viewModel = new MeterUsageViewModel(meter, now);
+Require(viewModel.TimeDivisionCount == 0, "지원하지 않는 제한 구간에는 시간 눈금 생략");
+Require(
+    new MeterUsageViewModel(meter with { WindowStart = meter.ResetsAt.AddHours(-5) }, now).TimeDivisionCount == 5 &&
+    new MeterUsageViewModel(meter with { WindowStart = meter.ResetsAt.AddDays(-7) }, now).TimeDivisionCount == 7,
+    "이름과 무관하게 실제 제한 구간으로 시간 눈금 결정");
 Require(viewModel.IsWarning, "5%p 초과 소진 경고");
 Require(viewModel.StatusText.Contains("30％p", StringComparison.Ordinal), "경고 차이 표시");
 Require(
@@ -650,6 +665,17 @@ const string antigravityQuotaFixture =
                 "resetTime": "2026-07-24T10:44:03Z"
               }
             ]
+          },
+          {
+            "displayName": "Claude and GPT models",
+            "buckets": [
+              {
+                "bucketId": "claude-gpt-weekly",
+                "window": "weekly",
+                "remainingFraction": 0,
+                "resetTime": "2026-07-30T05:44:03Z"
+              }
+            ]
           }
         ]
       }
@@ -657,7 +683,14 @@ const string antigravityQuotaFixture =
     """;
 var antigravityMeters = AntigravityQuotaParser.Parse(
     antigravityQuotaFixture);
-Require(antigravityMeters.Count == 2, "Antigravity quota bucket 개수");
+Require(antigravityMeters.Count == 3, "Antigravity quota bucket 개수");
+var antigravityWidget = new ProviderUsageViewModel(
+    snapshots.Single(snapshot => snapshot.Provider == "antigravity") with { Meters = antigravityMeters },
+    now);
+Require(
+    antigravityWidget.CompactMeters.Select(meter => meter.CompactLabel)
+        .SequenceEqual(["5H G", "주간 G", "주간 C/G"]),
+    "Antigravity 위젯에서 모델별 한도 3개 구분");
 Require(
     Approximately(
         antigravityMeters.Single(item => item.Id == "gemini-5h")
@@ -1404,9 +1437,53 @@ void RunTaskbarWidgetSettingsTests()
     var resourceMetricsSettingsPath = Path.Combine(
         root,
         "widget-resource-metrics.txt");
+    var timeMarkersSettingsPath = Path.Combine(root, "widget-time-markers.txt");
+    var resourceRefreshSettingsPath = Path.Combine(root, "widget-resource-refresh.txt");
+    var resourceCardSettingsPath = Path.Combine(root, "widget-resource-card.txt");
 
     try
     {
+        Require(
+            TaskbarWidgetSettingsStore.LoadTimeMarkersEnabled(timeMarkersSettingsPath) &&
+            TaskbarWidgetSettingsStore.LoadResourceRefreshIntervalSeconds(resourceRefreshSettingsPath) == 5,
+            "새 표시 설정이 없는 기존 설치의 기본값");
+        Require(
+            TaskbarWidgetSettingsStore.LoadResourceMetricsCardEnabled(resourceCardSettingsPath),
+            "CPU/메모리 카드 표시 기본값은 켜짐");
+        foreach (var enabled in new[] { false, true })
+        {
+            TaskbarWidgetSettingsStore.SaveResourceMetricsCardEnabled(resourceCardSettingsPath, enabled);
+            Require(
+                TaskbarWidgetSettingsStore.LoadResourceMetricsCardEnabled(resourceCardSettingsPath) == enabled,
+                "CPU/메모리 카드 표시 설정 저장 및 복원");
+        }
+        File.WriteAllText(resourceCardSettingsPath, "invalid");
+        Require(
+            TaskbarWidgetSettingsStore.LoadResourceMetricsCardEnabled(resourceCardSettingsPath),
+            "CPU/메모리 카드 설정 손상 시 기본값 복원");
+        TaskbarWidgetSettingsStore.SaveTimeMarkersEnabled(timeMarkersSettingsPath, false);
+        TaskbarWidgetSettingsStore.SaveResourceRefreshIntervalSeconds(resourceRefreshSettingsPath, 2);
+        Require(
+            !TaskbarWidgetSettingsStore.LoadTimeMarkersEnabled(timeMarkersSettingsPath) &&
+            TaskbarWidgetSettingsStore.LoadResourceRefreshIntervalSeconds(resourceRefreshSettingsPath) == 2,
+            "시간 눈금과 리소스 갱신 주기 저장 및 복원");
+        TaskbarWidgetSettingsStore.SaveResourceRefreshIntervalSeconds(resourceRefreshSettingsPath, 0.5);
+        Require(
+            File.ReadAllText(resourceRefreshSettingsPath) == "0.5" &&
+            TaskbarWidgetSettingsStore.LoadResourceRefreshIntervalSeconds(resourceRefreshSettingsPath) == 0.5,
+            "0.5초 갱신 주기 저장 및 복원");
+        foreach (var invalidInterval in new[] { "0", "-1", "3", "invalid", "999999999999" })
+        {
+            File.WriteAllText(resourceRefreshSettingsPath, invalidInterval);
+            Require(
+                TaskbarWidgetSettingsStore.LoadResourceRefreshIntervalSeconds(resourceRefreshSettingsPath) == 5,
+                "잘못된 리소스 갱신 주기는 기본값으로 복원");
+        }
+        File.WriteAllText(timeMarkersSettingsPath, "invalid");
+        Require(
+            TaskbarWidgetSettingsStore.LoadTimeMarkersEnabled(timeMarkersSettingsPath),
+            "손상된 시간 눈금 설정은 기본값으로 복원");
+
         Require(
             TaskbarWidgetSettingsStore.LoadTransparencyPercent(settingsPath) ==
             0,
