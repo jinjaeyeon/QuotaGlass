@@ -54,6 +54,33 @@ public sealed class SystemResourceUsageViewModel : ObservableObject
 
     public string MemoryUsageText => FormatPercent(MemoryUsagePercent);
 
+    public string MemoryUsageSummary =>
+        MemoryUsagePercent is { } usage && _totalMemoryBytes > 0
+            ? $"{FormatBytes(_usedMemoryBytes)} / {FormatBytes(_totalMemoryBytes)} ({usage:0}%)"
+            : "확인 중";
+
+    public IReadOnlyList<LogicalProcessorUsageViewModel> LogicalProcessors { get; private set; } = [];
+
+    public int LogicalProcessorColumns => Math.Max(2, (LogicalProcessors.Count + 15) / 16);
+
+    internal void UpdateLogicalProcessors(IReadOnlyList<LogicalProcessorUsage> processors)
+    {
+        if (LogicalProcessors.Count != processors.Count ||
+            !LogicalProcessors.Select(item => (item.Index, item.CoreType))
+                .SequenceEqual(processors.Select(item => (item.Index, item.CoreType))))
+        {
+            LogicalProcessors = processors.Select(item => new LogicalProcessorUsageViewModel(item)).ToArray();
+            RaisePropertyChanged(nameof(LogicalProcessorColumns));
+            RaisePropertyChanged(nameof(LogicalProcessors));
+            return;
+        }
+
+        for (var i = 0; i < processors.Count; i++)
+        {
+            LogicalProcessors[i].Apply(processors[i]);
+        }
+    }
+
     public string CpuToolTip =>
         $"CPU 사용량 {CpuUsageText}, {RefreshIntervalSeconds}초 간격";
 
@@ -101,6 +128,7 @@ public sealed class SystemResourceUsageViewModel : ObservableObject
         RaisePropertyChanged(nameof(MemoryHistory));
         RaisePropertyChanged(nameof(CpuUsageText));
         RaisePropertyChanged(nameof(MemoryUsageText));
+        RaisePropertyChanged(nameof(MemoryUsageSummary));
         RaisePropertyChanged(nameof(CpuToolTip));
         RaisePropertyChanged(nameof(ResourceToolTip));
         RaisePropertyChanged(nameof(MemoryToolTip));
@@ -129,5 +157,28 @@ public sealed class SystemResourceUsageViewModel : ObservableObject
             : bytes >= MebiByte
                 ? $"{bytes / MebiByte:0} MB"
                 : $"{bytes / KibiByte:0} KB";
+    }
+}
+
+public sealed class LogicalProcessorUsageViewModel(LogicalProcessorUsage sample) : ObservableObject
+{
+    private double? _usagePercent = sample.UsagePercent;
+    private bool _isStale = sample.IsStale;
+
+    public int Index { get; } = sample.Index;
+    public string? CoreType { get; } = sample.CoreType;
+    public double? UsagePercent => _usagePercent;
+    public string UsageText =>
+        _usagePercent is { } value ? $"{(_isStale ? "≈" : "")}{value:0}%" : "—";
+
+    internal void Apply(LogicalProcessorUsage current)
+    {
+        var usageChanged = SetProperty(ref _usagePercent, current.UsagePercent, nameof(UsagePercent));
+        var staleChanged = _isStale != current.IsStale;
+        _isStale = current.IsStale;
+        if (usageChanged || staleChanged)
+        {
+            RaisePropertyChanged(nameof(UsageText));
+        }
     }
 }
