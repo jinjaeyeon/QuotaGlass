@@ -1881,6 +1881,45 @@ static async Task RunClaudeUsageApiClientTests()
 
 static async Task RunClaudeDesktopCredentialStoreTests()
 {
+    const string account = "dfc78913-cacb-4fb6-a21b-ca6d093bc3ba";
+    const string otherAccount = "db9f117c-9d6b-4af4-8985-fa348f02a2c1";
+    var key = $"{ClaudeOAuthConstants.ClientId}:org:https://api.anthropic.com";
+    var legacyKey = $"{key}:user:inference";
+    var scopedKey = $"acct:{account}|{key}:user:profile user:inference";
+    var cache = new JsonObject
+    {
+        [legacyKey] = new JsonObject { ["token"] = "legacy-token" }
+    };
+    Require(
+        ReadCache(cache, out var ambiguous)?.AccessToken == "legacy-token" && !ambiguous,
+        "Claude Desktop legacy inference cache");
+
+    cache.Clear();
+    cache[$"acct:invalid|{legacyKey}"] = new JsonObject { ["token"] = "invalid" };
+    cache[$"acct:{account}|other-client:org:user:inference"] =
+        new JsonObject { ["token"] = "wrong-client" };
+    cache[$"acct:{account}|{key}:user:inference_other"] =
+        new JsonObject { ["token"] = "wrong-scope" };
+    Require(
+        ReadCache(cache, out ambiguous) is null && !ambiguous,
+        "Claude Desktop rejects malformed accounts, foreign clients, and other scopes");
+
+    cache[scopedKey] = new JsonObject
+    {
+        ["token"] = "desktop-token",
+        ["refreshToken"] = "desktop-refresh"
+    };
+    var scopedCredentials = ReadCache(cache, out ambiguous);
+    Require(
+        scopedCredentials?.AccessToken == "desktop-token" &&
+        scopedCredentials.RefreshToken == "desktop-refresh" && !ambiguous,
+        "Claude Desktop account-scoped inference cache");
+
+    cache[$"acct:{otherAccount}|{legacyKey}"] = new JsonObject { ["token"] = "other-token" };
+    Require(
+        ReadCache(cache, out ambiguous) is null && ambiguous,
+        "Claude Desktop does not select between different cached accounts");
+
     var appData = Environment.GetFolderPath(
         Environment.SpecialFolder.ApplicationData);
     var configPath = Path.Combine(appData, "Claude", "config.json");
@@ -1899,6 +1938,11 @@ static async Task RunClaudeDesktopCredentialStoreTests()
         !string.IsNullOrWhiteSpace(credentials.AccessToken) &&
         !string.IsNullOrWhiteSpace(credentials.RefreshToken),
         "Claude Desktop safeStorage 인증 해석");
+
+    static ClaudeOAuthCredentials? ReadCache(JsonObject cache, out bool ambiguous) =>
+        ClaudeDesktopCredentialStore.FindCredentials(
+            Encoding.UTF8.GetBytes(cache.ToJsonString()),
+            out ambiguous);
 }
 
 static async Task RunClaudeCredentialFallbackTests()
