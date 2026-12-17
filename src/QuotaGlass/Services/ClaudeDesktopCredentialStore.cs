@@ -85,7 +85,12 @@ internal sealed class ClaudeDesktopCredentialStore : IClaudeCredentialStore
                 var cache = DecryptSafeStorageValue(
                     cacheElement.GetString(),
                     safeStorageKey);
-                var credentials = FindCredentials(cache);
+                var credentials = FindCredentials(cache, out var ambiguousAccount);
+                if (ambiguousAccount)
+                {
+                    return null;
+                }
+
                 if (credentials is not null)
                 {
                     cachedCredentials = credentials;
@@ -143,23 +148,41 @@ internal sealed class ClaudeDesktopCredentialStore : IClaudeCredentialStore
         lastCacheWriteUtc = File.GetLastWriteTimeUtc(configPath);
     }
 
-    private static ClaudeOAuthCredentials? FindCredentials(
-        byte[]? decryptedCache)
+    internal static ClaudeOAuthCredentials? FindCredentials(
+        byte[]? decryptedCache,
+        out bool ambiguousAccount)
     {
+        ambiguousAccount = false;
         if (decryptedCache is null)
         {
             return null;
         }
 
         using var document = JsonDocument.Parse(decryptedCache);
+        ClaudeOAuthCredentials? unscopedCredentials = null;
+        ClaudeOAuthCredentials? accountCredentials = null;
+        Guid? selectedAccount = null;
         foreach (var entry in document.RootElement.EnumerateObject())
         {
-            if (!entry.Name.StartsWith(
+            var key = entry.Name;
+            Guid? account = null;
+            if (key.StartsWith("acct:", StringComparison.OrdinalIgnoreCase))
+            {
+                var separator = key.IndexOf('|');
+                if (separator <= 5 ||
+                    !Guid.TryParseExact(key.AsSpan(5, separator - 5), "D", out var accountId))
+                {
+                    continue;
+                }
+
+                account = accountId;
+                key = key[(separator + 1)..];
+            }
+
+            if (!key.StartsWith(
                     $"{ClaudeOAuthConstants.ClientId}:",
                     StringComparison.OrdinalIgnoreCase) ||
-                !entry.Name.Contains(
-                    ":user:inference",
-                    StringComparison.OrdinalIgnoreCase) ||
+                !HasInferenceScope(key) ||
                 entry.Value.ValueKind != JsonValueKind.Object ||
                 !TryReadString(entry.Value, "token", out var accessToken))
             {
@@ -178,14 +201,36 @@ internal sealed class ClaudeDesktopCredentialStore : IClaudeCredentialStore
                 out var expires)
                 ? expires
                 : 0;
-            return new ClaudeOAuthCredentials(
+            var credentials = new ClaudeOAuthCredentials(
                 accessToken,
                 refreshToken,
                 expiresAt,
                 0);
+            if (account is null)
+            {
+                unscopedCredentials ??= credentials;
+                continue;
+            }
+
+            if (selectedAccount is { } previousAccount && previousAccount != account)
+            {
+                ambiguousAccount = true;
+                return null;
+            }
+
+            selectedAccount = account;
+            accountCredentials ??= credentials;
         }
 
-        return null;
+        return accountCredentials ?? unscopedCredentials;
+    }
+
+    private static bool HasInferenceScope(string key)
+    {
+        const string inferenceScope = "user:inference";
+        var scopes = key.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return scopes[0].EndsWith($":{inferenceScope}", StringComparison.OrdinalIgnoreCase) ||
+               scopes.Contains(inferenceScope, StringComparer.OrdinalIgnoreCase);
     }
 
     private static byte[]? DecryptSafeStorageValue(
